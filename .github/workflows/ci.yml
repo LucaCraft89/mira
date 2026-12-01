@@ -1,0 +1,29 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Lint
+        run: ./gradlew :app:lintDebug
+      - name: Unit tests
+        run: ./gradlew test
+      - name: Build release
+        run: ./gradlew :app:assembleRelease
+      - name: Verify no INTERNET permission in merged manifest
+        run: |
+          f=app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
+          test -f "$f"
+          if grep -Eq '<uses-permission[^>]*android.permission.INTERNET' "$f"; then
+            echo "INTERNET permission found in $f"; exit 1
+          fi

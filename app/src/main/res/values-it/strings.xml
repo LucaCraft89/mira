@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mira</string>
+    <string name="nav_history">Cronologia</string>
+    <string name="nav_create">Crea</string>
+    <string name="nav_settings">Impostazioni</string>
+    <string name="scan_idle_hint">Inquadra un codice QR o un codice a barre</string>
+</resources>
