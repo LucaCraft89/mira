@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.lucacraft89.mira.integration
 
 /** Where an incoming intent (shortcut, Quick Settings tile, share sheet) wants to go. */

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.lucacraft89.mira.history
 
 import io.github.lucacraft89.mira.core.data.HistoryEntry

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.lucacraft89.mira.core.scanner.tracker
 
 /** Time source injected into the tracker; never use System.currentTimeMillis inside the tracker. */

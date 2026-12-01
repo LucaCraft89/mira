@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.lucacraft89.mira.core.scanner
 
 /** Look of the outlines drawn into the camera frame (the UI owns the theme, so it tells the controller). */

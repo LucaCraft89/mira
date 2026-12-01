@@ -1,6 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A QR-code glyph (three finder patterns and a few data modules) inside the 66dp adaptive-icon safe zone.
+     Also used as the monochrome layer for themed icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M30,30h18v6h-12v12h-6zM60,30h18v18h-6v-12h-12zM30,60h6v12h12v6h-18zM72,60h6v18h-18v-6h12z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M30,30h18v18h-18z M33,33v12h12v-12z M36,36h6v6h-6z
+                          M60,30h18v18h-18z M63,33v12h12v-12z M66,36h6v6h-6z
+                          M30,60h18v18h-18z M33,63v12h12v-12z M36,66h6v6h-6z
+                          M60,60h5v5h-5z M72,60h5v5h-5z M66,66h5v5h-5z M60,72h5v5h-5z M72,72h5v5h-5z" />
 </vector>

@@ -1,0 +1,1 @@
+Fast, private QR & barcode scanner with a live AR overlay. No ads, no internet.

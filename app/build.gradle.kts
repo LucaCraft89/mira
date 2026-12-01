@@ -3,6 +3,18 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Version: `-PversionName=1.2.3` (the release workflow passes the tag). versionCode is derived so it always grows with
+// the version unless given explicitly with `-PversionCode=`.
+val appVersionName = (findProperty("versionName") as String?) ?: "0.1.0"
+val appVersionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: run {
+    val p = appVersionName.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
+    p[0] * 10_000 + p[1] * 100 + p[2]
+}
+
+// Release signing comes from the environment (GitHub secrets) or -Pmira.keystore*. Without it, release builds are
+// simply unsigned (fine for local checks; the release workflow refuses to publish those).
+val keystorePath: String? = System.getenv("MIRA_KEYSTORE") ?: (findProperty("mira.keystore") as String?)
+
 android {
     namespace = "io.github.lucacraft89.mira"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -11,12 +23,32 @@ android {
         applicationId = "io.github.lucacraft89.mira"
         minSdk = 30
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
+    }
+
+    signingConfigs {
+        if (keystorePath != null && file(keystorePath).exists()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("MIRA_KEYSTORE_PASSWORD") ?: (findProperty("mira.keystorePassword") as String?)
+                keyAlias = System.getenv("MIRA_KEY_ALIAS") ?: (findProperty("mira.keyAlias") as String?)
+                keyPassword = System.getenv("MIRA_KEY_PASSWORD") ?: (findProperty("mira.keyPassword") as String?)
+                enableV2Signing = true
+                enableV3Signing = true // allows rotating the signing key later
+            }
+        }
+    }
+
+    // Do not embed Google's opaque dependency-metadata blob in the APK (reproducibility, and no tracker-looking data).
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

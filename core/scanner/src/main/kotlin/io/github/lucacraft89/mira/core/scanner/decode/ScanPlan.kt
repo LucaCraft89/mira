@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.lucacraft89.mira.core.scanner.decode
 
 /** zxing-cpp knobs that change from frame to frame. try-harder is always on. */

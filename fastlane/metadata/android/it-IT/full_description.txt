@@ -1,0 +1,27 @@
+Mira legge codici QR e codici a barre in modo rapido e affidabile, mostra cosa contengono e ti permette di agire, senza pubblicità, tracker o connessione a internet.
+
+<b>Scansiona</b>
+• Overlay dal vivo che resta attaccato al codice mentre ti muovi, anche con più codici nell'inquadratura; punta con il mirino o tocca quello che vuoi
+• Decodifica efficace di codici piccoli, inclinati, invertiti, sfocati o danneggiati; zoom automatico per quelli minuscoli
+• Legge QR, Micro QR, Data Matrix, Aztec, PDF417, EAN/UPC, Code 39/93/128, ITF, Codabar e altri
+• Scansiona da una foto: scegli un'immagine e tocca un codice qualsiasi
+• Flash, cambio fotocamera, zoom con pizzico, tocca per mettere a fuoco
+
+<b>Agisci</b>
+• I link si aprono nell'app che li gestisce (o in una Custom Tab); i link sospetti vengono segnalati, mai seguiti di nascosto
+• Collegati al Wi-Fi, aggiungi un contatto o un evento, chiama, scrivi, invia un'email, apri una mappa, copia o condividi
+• I codici per password monouso e passkey vanno al tuo autenticatore e non vengono mai salvati
+
+<b>Cronologia privata</b>
+• Salvata solo sul dispositivo, cifrata, protetta da impronta, volto o blocco schermo
+• Cerca, fissa, rinomina e aggiungi note; esporta e importa con una password
+
+<b>Crea</b>
+• Crea codici QR per link, testo, Wi-Fi, contatti, email, SMS e numeri di telefono
+• Editor di stile completo (colori, sfumature, forme di punti e occhi, logo) con verifica che il risultato sia ancora leggibile
+• Esporta in PNG o SVG; condividi un testo con Mira per mostrarlo subito come QR a schermo intero
+
+<b>Privato per progetto</b>
+• Nessun permesso internet: nulla può uscire dal telefono
+• Niente Google Play Services, niente analisi, niente pubblicità
+• Libero e open source (GPL-3.0-or-later)

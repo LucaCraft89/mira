@@ -1,0 +1,1 @@
+First release: live AR scanner, link safety checks, encrypted history, QR creator with style editor, share-in, Quick Settings tile and shortcuts.

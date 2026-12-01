@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.lucacraft89.mira.core.qrgen
 
 /** Wi-Fi authentication type as written in the `T:` field. WPA covers WPA2/WPA3 personal. */

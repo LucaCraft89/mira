@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.lucacraft89.mira.scan
 
 import io.github.lucacraft89.mira.core.scanner.tracker.Point

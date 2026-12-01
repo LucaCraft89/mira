@@ -1,0 +1,1 @@
+Prima versione: scanner AR dal vivo, controlli di sicurezza sui link, cronologia cifrata, creatore di QR con editor di stile, condivisione in ingresso, tile nelle Impostazioni rapide e scorciatoie.

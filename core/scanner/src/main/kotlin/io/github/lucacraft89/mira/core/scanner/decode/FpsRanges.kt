@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.lucacraft89.mira.core.scanner.decode
 
 /** Chooses the camera frame-rate range to request for a target fps. */

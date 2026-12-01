@@ -1,0 +1,27 @@
+Mira reads QR codes and barcodes quickly and reliably, shows what they contain, and lets you act on it, without ads, trackers or an internet connection.
+
+<b>Scan</b>
+• Live overlay that sticks to the code as you move, even with several codes in view; aim with the crosshair or tap one
+• Strong decoding of small, tilted, inverted, blurry or damaged codes; automatic zoom for tiny ones
+• Reads QR, Micro QR, Data Matrix, Aztec, PDF417, EAN/UPC, Code 39/93/128, ITF, Codabar and more
+• Scan from a photo: pick an image and tap any code in it
+• Flash, camera switch, pinch to zoom, tap to focus
+
+<b>Act</b>
+• Links open in the app that handles them (or a Custom Tab); suspicious links are flagged, never silently followed
+• Connect to Wi-Fi, add a contact or calendar event, call, text, email, open a map, copy or share
+• One-time-password and passkey codes are handed to your authenticator and never stored
+
+<b>History, kept private</b>
+• Saved on your device only, encrypted, behind your fingerprint, face or screen lock
+• Search, pin, rename and add notes; export and import with a password
+
+<b>Create</b>
+• Make QR codes for links, text, Wi-Fi, contacts, email, SMS and phone numbers
+• Full style editor (colours, gradients, dot and eye shapes, logo) with a check that the result still scans
+• Export PNG or SVG; share any text to Mira to show it as a full-screen QR code instantly
+
+<b>Private by design</b>
+• No internet permission at all: nothing can leave your phone
+• No Google Play Services, no analytics, no ads
+• Free and open source (GPL-3.0-or-later)
