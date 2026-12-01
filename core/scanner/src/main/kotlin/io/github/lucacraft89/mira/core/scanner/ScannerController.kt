@@ -68,6 +68,6 @@ interface ScannerController {
     fun release()
 }
 
-/** Creates the real CameraX + zxing-cpp controller. (Implementation lands in CameraScannerController.) */
+/** Creates the real CameraX + zxing-cpp controller. */
 fun createScannerController(context: android.content.Context): ScannerController =
-    TODO("CameraScannerController is being implemented")
+    CameraScannerController(context.applicationContext)
