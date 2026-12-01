@@ -5,7 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning
 import io.github.lucacraft89.mira.scan.SettingsReader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +32,9 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
     private val _values = MutableStateFlow(SettingsValues())
     val values: StateFlow<SettingsValues> = _values.asStateFlow()
 
+    private val _tuning = MutableStateFlow(TrackingTuning())
+    val tuning: StateFlow<TrackingTuning> = _tuning.asStateFlow()
+
     init {
         scope.launch {
             store.data.collect { p ->
@@ -36,6 +42,7 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
                     openLinksInCustomTab = p[CUSTOM_TAB] ?: false,
                     hapticsEnabled = p[HAPTICS] ?: true,
                 )
+                _tuning.value = readTuning(p)
             }
         }
     }
@@ -53,7 +60,49 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
         scope.launch { store.edit { it[HAPTICS] = enabled } }
     }
 
+    fun setTuning(t: TrackingTuning) {
+        val clamped = sanitize(t)
+        _tuning.value = clamped
+        scope.launch {
+            store.edit {
+                it[DEBUG_ENABLED] = clamped.debugEnabled
+                it[MOTION_TRACKING] = clamped.motionTracking
+                it[PREDICTION] = clamped.prediction
+                it[LEAD_MS] = clamped.leadMs
+                it[SMOOTHER_OMEGA] = clamped.smootherOmega
+                it[ANALYSIS_HEIGHT] = clamped.analysisHeight
+            }
+        }
+    }
+
+    private fun readTuning(p: Preferences): TrackingTuning {
+        val d = TrackingTuning()
+        return sanitize(
+            TrackingTuning(
+                debugEnabled = p[DEBUG_ENABLED] ?: d.debugEnabled,
+                motionTracking = p[MOTION_TRACKING] ?: d.motionTracking,
+                prediction = p[PREDICTION] ?: d.prediction,
+                leadMs = p[LEAD_MS] ?: d.leadMs,
+                smootherOmega = p[SMOOTHER_OMEGA] ?: d.smootherOmega,
+                analysisHeight = p[ANALYSIS_HEIGHT] ?: d.analysisHeight,
+            ),
+        )
+    }
+
+    private fun sanitize(t: TrackingTuning): TrackingTuning = t.copy(
+        leadMs = t.leadMs.coerceIn(TrackingTuning.MIN_LEAD_MS, TrackingTuning.MAX_LEAD_MS),
+        smootherOmega = (if (t.smootherOmega.isNaN()) TrackingTuning().smootherOmega else t.smootherOmega)
+            .coerceIn(TrackingTuning.MIN_OMEGA, TrackingTuning.MAX_OMEGA),
+        analysisHeight = if (t.analysisHeight in TrackingTuning.ANALYSIS_HEIGHTS) t.analysisHeight else TrackingTuning().analysisHeight,
+    )
+
     private companion object {
+        val DEBUG_ENABLED = booleanPreferencesKey("tuning_debug_enabled")
+        val MOTION_TRACKING = booleanPreferencesKey("tuning_motion_tracking")
+        val PREDICTION = booleanPreferencesKey("tuning_prediction")
+        val LEAD_MS = intPreferencesKey("tuning_lead_ms")
+        val SMOOTHER_OMEGA = floatPreferencesKey("tuning_smoother_omega")
+        val ANALYSIS_HEIGHT = intPreferencesKey("tuning_analysis_height")
         val CUSTOM_TAB = booleanPreferencesKey("open_links_custom_tab")
         val HAPTICS = booleanPreferencesKey("haptics")
     }
