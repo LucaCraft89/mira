@@ -144,7 +144,9 @@ class ScannerTrackerTest {
     @Test fun pinClearsWhenPinnedCodeLeavesThenNormalSelectionResumes() {
         at(0, det("A", 520f, 500f), det("B", 700f, 500f))
         tracker.onLabelTapped("B")
-        at(33, det("A", 520f, 500f)) // B gone from frame
+        at(33, det("A", 520f, 500f)) // B briefly missed: still tracked, so the pin holds
+        assertEquals("B", tracker.state.docked?.text)
+        at(400, det("A", 520f, 500f)) // B gone for good: pin released, normal selection resumes
         assertEquals("A", tracker.state.docked?.text)
     }
 
@@ -238,5 +240,41 @@ class ScannerTrackerTest {
         t.onFrame(frame(det("A", 500f, 500f)))
         clock.now = 100
         assertEquals(OverlayPhase.Lost, t.onFrame(frame()).phase)
+    }
+
+    @Test fun aCodeMissedForOneFrameStaysOnScreenUntilItsOwnTimeout() {
+        at(0, det("A", 400f, 500f), det("B", 600f, 500f))
+        val s = at(33, det("A", 400f, 500f)) // B not decoded this frame
+        assertEquals(setOf("A", "B"), s.overlays.map { it.id }.toSet())
+        val s2 = at(400, det("A", 400f, 500f))
+        assertEquals(listOf("A"), s2.overlays.map { it.id })
+    }
+
+    @Test fun motionMovesOutlinesButNeverRefreshesLastSeenOrRaisesEvents() {
+        at(0, det("A", 500f, 500f))
+        tracker.consumeEvents(Long.MAX_VALUE)
+        val moved = listOf(Point(100f, 100f), Point(110f, 100f), Point(110f, 110f), Point(100f, 110f))
+        clock.now = 200
+        val s = tracker.onMotion(mapOf("A" to moved, "ghost" to moved))
+        assertEquals(moved, s.overlays.single().corners)
+        assertTrue(s.events.isEmpty())
+        clock.now = 300 // 300 ms after the last real decode: motion did not keep it alive
+        assertTrue(tracker.onTick().overlays.isEmpty())
+    }
+
+    @Test fun codeUnderCrosshairWinsTheDockWithoutHysteresis() {
+        at(0, det("A", 650f, 500f), det("B", 800f, 500f)) // A docked (closer to centre, none under crosshair)
+        assertEquals("A", tracker.state.docked?.text)
+        // B is much bigger and now covers the centre; A is only slightly further away.
+        val big = Detection("B", "QR", listOf(Point(450f, 450f), Point(900f, 450f), Point(900f, 550f), Point(450f, 550f)))
+        val s = at(33, det("A", 600f, 500f), big)
+        assertEquals("B", s.docked?.text)
+    }
+
+    @Test fun pinnedCodeStillBeatsTheCrosshair() {
+        at(0, det("A", 700f, 500f), det("B", 500f, 500f))
+        tracker.onLabelTapped("A")
+        val s = at(33, det("A", 700f, 500f), det("B", 500f, 500f))
+        assertEquals("A", s.docked?.text)
     }
 }

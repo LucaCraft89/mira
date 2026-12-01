@@ -26,6 +26,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -73,7 +75,14 @@ fun ArOverlay(
         else -> emptyList()
     }
     if (phase == OverlayPhase.Idle || phase == OverlayPhase.Dismissed) holder.items = emptyList()
-    Box(modifier.fillMaxSize()) {
+    var boxSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    Box(modifier.fillMaxSize().onSizeChanged { boxSize = it }) {
+        // With several codes in view, a crosshair at the centre shows what the dock will pick. It lights up
+        // when a code is under it (the tracker gives such a code the dock immediately).
+        Crosshair(
+            visible = overlays.size > 1,
+            locked = overlays.any { it.isDocked && pointInQuad(it.corners, boxSize.width / 2f, boxSize.height / 2f) },
+        )
         for (item in shown) {
             key(item.id) { ArCode(item, visible = !lost, onLabelTapped, topInsetPx) }
         }
@@ -83,7 +92,8 @@ fun ArOverlay(
 @Composable
 private fun ArCode(item: OverlayItem, visible: Boolean, onLabelTapped: (String) -> Unit, topInsetPx: Float) {
     val target by rememberUpdatedState(item.corners)
-    val smoother = remember { CornerSmoother(omega = 20f) }
+    // Positions now arrive every camera frame (motion tracking), so keep the spring stiff: just enough to hide jitter.
+    val smoother = remember { CornerSmoother(omega = SMOOTHER_OMEGA) }
     var corners by remember { mutableStateOf(item.corners) }
 
     // Spring-smooth the 4 corners; the loop idles (no frame callbacks) once the quad has settled.
@@ -216,12 +226,54 @@ private fun ArLabel(
     }
 }
 
+private const val SMOOTHER_OMEGA = 45f
+
+/** Viewfinder-centre crosshair. [locked] = a code is currently under it. */
+@Composable
+private fun Crosshair(visible: Boolean, locked: Boolean) {
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(180), label = "crosshair-alpha")
+    val scale by animateFloatAsState(if (locked) 0.78f else 1f, tween(160), label = "crosshair-scale")
+    if (alpha <= 0.01f) return
+    val color = if (locked) MaterialTheme.colorScheme.primary else Color.White
+    val density = LocalDensity.current
+    val arm = with(density) { 14.dp.toPx() }
+    val gap = with(density) { 6.dp.toPx() }
+    val stroke = with(density) { 2.5.dp.toPx() }
+    Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }) {
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val g = gap * scale
+        val a = arm * scale
+        fun ticks(col: Color, w: Float) {
+            drawLine(col, Offset(c.x - g - a, c.y), Offset(c.x - g, c.y), w, StrokeCap.Round)
+            drawLine(col, Offset(c.x + g, c.y), Offset(c.x + g + a, c.y), w, StrokeCap.Round)
+            drawLine(col, Offset(c.x, c.y - g - a), Offset(c.x, c.y - g), w, StrokeCap.Round)
+            drawLine(col, Offset(c.x, c.y + g), Offset(c.x, c.y + g + a), w, StrokeCap.Round)
+        }
+        ticks(Color.Black.copy(alpha = 0.35f), stroke * 2.2f) // halo keeps it visible on any background
+        ticks(color, stroke)
+        drawCircle(color, radius = stroke * 0.9f, center = c)
+    }
+}
+
 private suspend fun withFrameNanosCompat(): Long = androidx.compose.runtime.withFrameNanos { it }
 
 private fun maxMovement(a: List<Point>, b: List<Point>): Float {
     var m = 0f
     for (i in 0 until min(a.size, b.size)) m = maxOf(m, hypot(abs(a[i].x - b[i].x), abs(a[i].y - b[i].y)))
     return m
+}
+
+/** Ray-casting point-in-polygon, shared with tests. */
+internal fun pointInQuad(c: List<Point>, px: Float, py: Float): Boolean {
+    var inside = false
+    var j = c.size - 1
+    for (i in c.indices) {
+        val xi = c[i].x; val yi = c[i].y
+        val xj = c[j].x; val yj = c[j].y
+        if ((yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inside = !inside
+        j = i
+    }
+    return inside
 }
 
 /** Closed polygon through [corners] with each vertex rounded by up to [radius] px (clamped to half an edge). */

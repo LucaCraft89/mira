@@ -17,7 +17,11 @@ class ScannerTracker(
     private var current = TrackerState()
     private var nextEventId = 1L
 
-    private var visible: List<Detection> = emptyList()
+    /** One entry per code on screen; each expires on its own [TrackerConfig.lostTimeoutMs] after it was last decoded. */
+    private class Track(var detection: Detection, var lastSeenMs: Long)
+
+    private val tracks = LinkedHashMap<String, Track>()
+    private val visible: List<Detection> get() = tracks.values.map { it.detection }
     private var lastDetectionMs = 0L
     private var pinnedText: String? = null
 
@@ -58,12 +62,33 @@ class ScannerTracker(
 
         if (candidates.isNotEmpty()) {
             lastDetectionMs = now
-            visible = candidates.values.toList()
-            updateDock(frame, newEvents)
+            for (d in candidates.values) {
+                val t = tracks[d.text]
+                if (t == null) tracks[d.text] = Track(d, now) else { t.detection = d; t.lastSeenMs = now }
+            }
+            expireVisible(now)
+            updateDock(frame, now, newEvents)
         } else {
             expireVisible(now)
         }
         return publish(now, newEvents)
+    }
+
+    /**
+     * Dead-reckoned positions for codes that are already tracked (motion tracking between decodes).
+     * Only moves outlines: it never refreshes a code's last-seen time, so Lost still follows real decodes,
+     * and it never raises events. Unknown ids are ignored.
+     */
+    @Synchronized
+    fun onMotion(corners: Map<String, List<Point>>): TrackerState {
+        var changed = false
+        for ((id, c) in corners) {
+            val t = tracks[id] ?: continue
+            if (c.size != 4) continue
+            t.detection = t.detection.copy(corners = c)
+            changed = true
+        }
+        return if (changed) publish(clock.nowMs(), emptyList()) else current
     }
 
     /** Re-evaluate time-based transitions without a new frame. */
@@ -77,7 +102,7 @@ class ScannerTracker(
     /** User tapped the label of overlay [id]: pin it to the dock. Ignored if not currently visible. */
     @Synchronized
     fun onLabelTapped(id: String): TrackerState {
-        val target = visible.firstOrNull { it.text == id } ?: return current
+        val target = tracks[id]?.detection ?: return current
         pinnedText = target.text
         val events = ArrayList<ScanEvent>()
         dockTo(target, events)
@@ -89,7 +114,7 @@ class ScannerTracker(
     fun onDismiss(): TrackerState {
         val docked = current.docked ?: return current
         suppressed[docked.text] = lastDetectionMs
-        visible = visible.filter { it.text != docked.text }
+        tracks.remove(docked.text)
         pinnedText = null
         current = current.copy(docked = null)
         return publish(clock.nowMs(), emptyList())
@@ -103,26 +128,30 @@ class ScannerTracker(
     }
 
     private fun expireVisible(now: Long) {
-        if (visible.isNotEmpty() && now - lastDetectionMs >= config.lostTimeoutMs) {
-            visible = emptyList()
-            pinnedText = null
-        }
+        tracks.values.removeAll { now - it.lastSeenMs >= config.lostTimeoutMs }
+        if (tracks.isEmpty()) pinnedText = null
     }
 
-    private fun updateDock(frame: Frame, events: MutableList<ScanEvent>) {
+    private fun updateDock(frame: Frame, now: Long, events: MutableList<ScanEvent>) {
         if (pinnedText != null && visible.none { it.text == pinnedText }) pinnedText = null
         val cx = frame.width / 2.0
         val cy = frame.height / 2.0
         fun dist(d: Detection) = d.centroid.let { hypot(it.x - cx, it.y - cy) }
 
-        val best = visible.minBy { dist(it) }
+        // Only codes decoded in this very frame may take the dock; lingering (recently seen) ones may keep it.
+        val fresh = tracks.values.filter { it.lastSeenMs == now }.map { it.detection }
+        val best = fresh.minBy { dist(it) }
+        // Crosshair rule: a code under the screen centre wins at once (no hysteresis), so aiming works as the
+        // crosshair suggests. With several under it, the one whose centre is nearest wins.
+        val underCrosshair = fresh.filter { containsPoint(it.corners, cx, cy) }.minByOrNull { dist(it) }
         val docked = current.docked
         val dockedVisible = docked?.let { dk -> visible.firstOrNull { it.text == dk.text } }
         val target = when {
+            dockedVisible != null && pinnedText == dockedVisible.text -> dockedVisible
+            underCrosshair != null -> underCrosshair
             dockedVisible == null -> best
-            pinnedText == dockedVisible.text -> dockedVisible
             best.text != dockedVisible.text &&
-                dist(best) <= dist(dockedVisible) * (1.0 - config.hysteresisFraction.toString().toDouble()) + 1e-6 -> best
+                dist(best) <= dist(dockedVisible) * (1.0 - config.hysteresisFraction) + 1e-6 -> best
             else -> dockedVisible
         }
         dockTo(target, events)
@@ -153,5 +182,18 @@ class ScannerTracker(
         }
         current = current.copy(phase = phase, overlays = overlays, events = current.events + newEvents)
         return current
+    }
+
+    /** Ray-casting point-in-polygon for the (convex) code quad. */
+    private fun containsPoint(c: List<Point>, px: Double, py: Double): Boolean {
+        var inside = false
+        var j = c.size - 1
+        for (i in c.indices) {
+            val xi = c[i].x.toDouble(); val yi = c[i].y.toDouble()
+            val xj = c[j].x.toDouble(); val yj = c[j].y.toDouble()
+            if ((yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inside = !inside
+            j = i
+        }
+        return inside
     }
 }
