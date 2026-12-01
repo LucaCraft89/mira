@@ -4,25 +4,49 @@ Releases are built and published by `.github/workflows/release.yml` when a versi
 **refuses to publish an unsigned APK**. You need to do the one-time key setup yourself: the project never generates
 or stores your signing key.
 
-## One-time setup: signing key
+## One key for every build
 
-1. Create a keystore (keep it somewhere safe and **back it up: if you lose it you can never publish an update that
-   installs over existing copies**):
-   ```bash
-   keytool -genkeypair -v -keystore mira-release.jks -alias mira -keyalg RSA -keysize 4096 -validity 36500
-   ```
-2. Encode it and store the four values as repository secrets (Settings → Secrets and variables → Actions):
-   | Secret | Value |
-   |---|---|
-   | `MIRA_KEYSTORE_BASE64` | `base64 -w0 mira-release.jks` |
-   | `MIRA_KEYSTORE_PASSWORD` | the keystore password |
-   | `MIRA_KEY_ALIAS` | `mira` (the alias used above) |
-   | `MIRA_KEY_PASSWORD` | the key password |
-3. Note the certificate fingerprint for users who want to verify downloads:
-   ```bash
-   keytool -list -v -keystore mira-release.jks -alias mira | grep SHA256
-   ```
-   Publishing it (for example in the README) lets Obtainium users pin the signature.
+Android only installs an APK over an installed copy if both are signed with the **same key**. So Mira uses a single
+key for *everything*: official releases and the CI test builds (debug APKs). Any build then updates over any other,
+and nobody has to uninstall (which would wipe the history) to try a newer build. (Before the key exists, or in fork
+pull requests, CI falls back to a throwaway debug key and its builds cannot update over each other.)
+
+Test builds report themselves as `<version>-dev.<commit>` (for example `0.1.0-dev.1a2b3c4`) in About and in the debug
+report; releases report plain `0.1.0`. Builds share `versionCode` until the version is bumped, which Android accepts
+as an update.
+
+### One-time setup (you do this; nobody else ever sees the key)
+
+```bash
+tools/setup-signing.sh            # creates ./signing/mira-release.jks and uploads the 4 secrets with `gh`
+```
+It needs `keytool` (a JDK) and the GitHub CLI logged in (`gh auth login`). It generates a 4096-bit RSA key valid for
+100 years with a random password, stores `MIRA_KEYSTORE_BASE64`, `MIRA_KEYSTORE_PASSWORD`, `MIRA_KEY_ALIAS` and
+`MIRA_KEY_PASSWORD` as repository secrets, and prints the certificate's SHA-256. It refuses to overwrite an existing
+key. Use `--no-upload` to only create the files, `--repo owner/name` for another repository.
+
+**Back up `signing/mira-release.jks` and `signing/mira-release-secrets.txt` immediately** (password manager and an
+offline copy). They are git-ignored. **If they are lost, no update can ever install over existing copies.**
+
+Manual alternative: create a PKCS12 keystore with `keytool -genkeypair -keystore mira-release.jks -alias mira
+-keyalg RSA -keysize 4096 -validity 36500`, then set the four secrets yourself
+(`base64 -w0 mira-release.jks` for `MIRA_KEYSTORE_BASE64`).
+
+### After the first run with the key
+
+* The first CI build signed with the new key will **not** install over a copy signed with an older throwaway key:
+  export your history (History → Export), uninstall once, install the new build, import. After that every build
+  updates in place.
+* In each CI run's summary, "Signing certificate of this build" shows the SHA-256. All builds should show the same one.
+* Publish that SHA-256 (README or release notes) so users and Obtainium can pin it.
+
+### Security notes
+
+* The secrets are available to workflows on branches of this repository, not to pull requests from forks. Anyone who
+  can push workflow changes to the repository could read them, so only give write access to people you trust.
+* The workflow writes the keystore to the runner's temp directory and deletes it at the end of every run.
+* Rotating the key later is possible (builds are signed with APK Signature Scheme v3), but needs a proper rotation
+  with the old key. Do not just generate a new one.
 
 ## Cutting a release
 

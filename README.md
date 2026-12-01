@@ -16,6 +16,7 @@ Free and open source (GPL-3.0-or-later). **No internet permission, no Google Pla
 ## Install
 * **GitHub Releases:** download the signed APK from the [Releases](../../releases) page. Verify it against `SHA256SUMS.txt`.
 * **Obtainium:** add this repository's URL as a source; it follows the GitHub releases.
+* Every build, including the CI test builds, is signed with the same key, so any build updates over any other.
 * Requires Android 11 (API 30) or newer.
 
 ## Build

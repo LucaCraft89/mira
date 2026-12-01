@@ -5,7 +5,7 @@ plugins {
 
 // Version: `-PversionName=1.2.3` (the release workflow passes the tag). versionCode is derived so it always grows with
 // the version unless given explicitly with `-PversionCode=`.
-val appVersionName = (findProperty("versionName") as String?) ?: "0.1.0"
+val appVersionName = ((findProperty("versionName") as String?) ?: "0.1.0") + ((findProperty("versionNameSuffix") as String?) ?: "")
 val appVersionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: run {
     val p = appVersionName.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
     p[0] * 10_000 + p[1] * 100 + p[2]
@@ -47,6 +47,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // One key for every build: when the release key is available, test (CI) builds are signed with it too, so
+            // any build installs over any other. Otherwise the standard debug key is kept (e.g. fork pull requests).
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
