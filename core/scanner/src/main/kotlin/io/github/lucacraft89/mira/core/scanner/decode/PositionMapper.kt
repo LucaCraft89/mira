@@ -31,6 +31,13 @@ object PositionMapper {
         return corners.map { Point(it.x * sx, it.y * sy) }
     }
 
+    /** Same as [toViewCorners] for corners already in the upright crop space of size [uprightWidth] x [uprightHeight]. */
+    fun scaleToView(corners: List<Point>, uprightWidth: Int, uprightHeight: Int, viewWidth: Float, viewHeight: Float): List<Point> {
+        val sx = viewWidth / uprightWidth
+        val sy = viewHeight / uprightHeight
+        return corners.map { Point(it.x * sx, it.y * sy) }
+    }
+
     /** Side length of the code as a fraction of the shorter frame edge (geometric mean of the quad's area). */
     fun sizeFraction(corners: List<Point>, frameWidth: Int, frameHeight: Int): Float {
         if (corners.size != 4) return 0f

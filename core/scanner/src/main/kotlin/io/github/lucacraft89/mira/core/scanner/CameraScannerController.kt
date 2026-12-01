@@ -24,7 +24,14 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
+import io.github.lucacraft89.mira.core.scanner.decode.DecodePass
+import io.github.lucacraft89.mira.core.scanner.decode.LumaDecoder
+import io.github.lucacraft89.mira.core.scanner.decode.LumaFrame
 import io.github.lucacraft89.mira.core.scanner.decode.PositionMapper
+import io.github.lucacraft89.mira.core.scanner.motion.DeadReckoner
+import io.github.lucacraft89.mira.core.scanner.motion.FrameDownsampler
+import io.github.lucacraft89.mira.core.scanner.motion.GrayImage
+import io.github.lucacraft89.mira.core.scanner.motion.MotionEstimator
 import io.github.lucacraft89.mira.core.scanner.decode.ScanPlan
 import io.github.lucacraft89.mira.core.scanner.tracker.Clock
 import io.github.lucacraft89.mira.core.scanner.tracker.Detection
@@ -45,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import zxingcpp.BarcodeReader
 
 /**
@@ -126,6 +134,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         tickJob?.cancel()
         unbind()
         scope.cancel()
+        decodeExecutor.shutdown()
         analysisExecutor.shutdown()
         analysisExecutor.awaitTermination(500, TimeUnit.MILLISECONDS)
         _surfaceRequest.value = null
@@ -135,6 +144,9 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         ContextCompat.getSystemService(context, DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
 
     private fun bindIfReady() {
+        prevSmall = null
+        estimator.reset()
+        reckoner.clear()
         val provider = provider ?: return
         val owner = owner ?: return
         if (viewWidth <= 0 || viewHeight <= 0 || released) return
@@ -214,50 +226,130 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     }
 
     // ---- analysis --------------------------------------------------------------------------
+    //
+    // Two loops share one camera stream:
+    //  * every frame (analysis thread): downsample the luminance, estimate camera motion against the previous
+    //    frame and push dead-reckoned quads to the tracker, so outlines stay glued to the scene (AR feel);
+    //  * whenever the decoder is idle (decode thread): copy the frame, run zxing-cpp, then carry the result
+    //    forward through the motion that happened meanwhile and publish it as a real detection.
+
+    private val decodeExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "mira-decode").apply { isDaemon = true } }
+    private val decoder = LumaDecoder(reader)
+    private val estimator = MotionEstimator()
+    private val reckoner = DeadReckoner(MOTION_FACTOR)
+    private val decodeBusy = AtomicBoolean(false)
+    private var planeBuf = ByteArray(0)
+    private val smallBufs = arrayOf(ByteArray(0), ByteArray(0))
+    private var smallIdx = 0
+    private var prevSmall: GrayImage? = null
+    private var lumaReuse: ByteArray? = null
+
+    @Volatile private var selfTestScheduled = false
 
     private fun analyze(image: ImageProxy) {
         try {
-            val pass = plan.passFor(frameIndex++)
-            reader.options = BarcodeReader.Options(
-                tryHarder = true,
-                tryDownscale = pass.tryDownscale,
-                tryInvert = pass.tryInvert,
-                tryRotate = pass.tryRotate,
-                returnErrors = true,
-                textMode = BarcodeReader.TextMode.PLAIN,
-            )
-            val results = reader.read(image)
-
-            val crop = image.cropRect
-            val rotation = image.imageInfo.rotationDegrees
-            val (rw, rh) = PositionMapper.rotatedSize(crop.width(), crop.height(), rotation)
             val vw = viewWidth.toFloat()
             val vh = viewHeight.toFloat()
             if (vw <= 0f || vh <= 0f) return
-
-            val detections = ArrayList<Detection>(results.size)
-            var biggest: Float? = null
-            for (r in results) {
-                val p = r.position
-                val raw = listOf(p.topLeft, p.topRight, p.bottomRight, p.bottomLeft).map { Point(it.x.toFloat(), it.y.toFloat()) }
-                val size = PositionMapper.sizeFraction(raw, rw, rh)
-                if (size > 0f) biggest = maxOf(biggest ?: 0f, size)
-                val text = r.text
-                if (r.error != null && r.error?.type != BarcodeReader.ErrorType.NONE) continue
-                if (text.isNullOrEmpty()) continue
-                detections += Detection(
-                    text = text,
-                    format = r.format.name,
-                    corners = PositionMapper.toViewCorners(raw, crop.width(), crop.height(), rotation, vw, vh),
-                )
+            if (!selfTestScheduled) {
+                selfTestScheduled = true
+                decodeExecutor.execute { runCatching { decoder.selfTest() } }
             }
 
-            _trackerState.value = tracker.onFrame(Frame(vw, vh, detections))
-            applyAutoZoom(biggest)
+            val crop = image.cropRect
+            val rotation = image.imageInfo.rotationDegrees
+            val plane = image.planes[0]
+            val rowStride = plane.rowStride
+            val buffer = plane.buffer
+            val needed = rowStride * image.height
+            if (planeBuf.size < needed) planeBuf = ByteArray(needed)
+            buffer.position(0)
+            buffer.get(planeBuf, 0, minOf(buffer.remaining(), planeBuf.size))
+
+            // 1) per-frame motion tracking
+            val (sw, sh) = FrameDownsampler.uprightSize(crop.width(), crop.height(), rotation, MOTION_FACTOR)
+            val idx = smallIdx xor 1
+            if (smallBufs[idx].size < sw * sh) smallBufs[idx] = ByteArray(sw * sh)
+            smallIdx = idx
+            val cur = FrameDownsampler.downsample(
+                planeBuf, rowStride, crop.left, crop.top, crop.width(), crop.height(), rotation, MOTION_FACTOR, smallBufs[idx],
+            )
+            val prev = prevSmall
+            prevSmall = cur
+            val motion = if (prev != null && prev.width == cur.width && prev.height == cur.height) {
+                estimator.estimate(prev, cur)?.transform
+            } else {
+                null
+            }
+            val (rw, rh) = PositionMapper.rotatedSize(crop.width(), crop.height(), rotation)
+            val now = SystemClock.elapsedRealtime()
+            val moved = reckoner.onMotion(motion, now)
+            if (moved.isNotEmpty()) {
+                val view = moved.mapValues { (_, c) -> PositionMapper.toViewCorners(c, crop.width(), crop.height(), rotation, vw, vh) }
+                _trackerState.value = tracker.onMotion(view)
+            }
+
+            // 2) kick off a decode if the decoder is free
+            if (decodeBusy.compareAndSet(false, true)) {
+                val frame = LumaFrame.copyCrop(
+                    planeBuf, rowStride, crop.left, crop.top, crop.width(), crop.height(), rotation, lumaReuse,
+                )
+                lumaReuse = null
+                val token = reckoner.markDecodeStart()
+                val pass = plan.passFor(frameIndex++)
+                decodeExecutor.execute { decodeAndPublish(frame, token, pass, rw, rh) }
+            }
         } catch (_: Throwable) {
             // A bad frame must never kill the analysis loop.
         } finally {
             image.close()
+        }
+    }
+
+    private fun decodeAndPublish(frame: LumaFrame, token: Long, pass: DecodePass, uprightW: Int, uprightH: Int) {
+        try {
+            val options = BarcodeReader.Options(
+                tryHarder = true,
+                tryDownscale = pass.tryDownscale,
+                tryInvert = pass.tryInvert,
+                tryRotate = pass.tryRotate,
+                textMode = BarcodeReader.TextMode.PLAIN,
+            )
+            val results = decoder.decode(frame, options)
+            val vw = viewWidth.toFloat()
+            val vh = viewHeight.toFloat()
+            if (vw <= 0f || vh <= 0f) return
+
+            val raw = LinkedHashMap<String, List<Point>>()
+            val formats = HashMap<String, String>()
+            var biggest: Float? = null
+            for (r in results) {
+                val text = r.text
+                if (text.isNullOrEmpty()) continue
+                if (r.error != null && r.error?.type != BarcodeReader.ErrorType.NONE) continue
+                val p = r.position
+                val corners = listOf(p.topLeft, p.topRight, p.bottomRight, p.bottomLeft).map { Point(it.x.toFloat(), it.y.toFloat()) }
+                raw.putIfAbsent(text, corners)
+                formats.putIfAbsent(text, r.format.name)
+                val size = PositionMapper.sizeFraction(corners, uprightW, uprightH)
+                if (size > 0f) biggest = maxOf(biggest ?: 0f, size)
+            }
+
+            val now = SystemClock.elapsedRealtime()
+            // Carry results forward through the motion since this frame was captured.
+            val advanced = reckoner.onDecoded(token, raw, now)
+            val detections = raw.keys.map { text ->
+                val c = advanced[text] ?: raw.getValue(text)
+                // `advanced` is in full-res upright crop space, same as zxing's positions.
+                Detection(text, formats.getValue(text), PositionMapper.scaleToView(c, uprightW, uprightH, vw, vh))
+            }
+            _trackerState.value = tracker.onFrame(Frame(vw, vh, detections))
+            applyAutoZoom(biggest)
+            lumaReuse = frame.data
+        } catch (_: Throwable) {
+            // keep decoding
+        } finally {
+            decodeBusy.set(false)
         }
     }
 
@@ -331,5 +423,8 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
 
     private companion object {
         const val TICK_MS = 100L
+
+        /** Motion is estimated on a 1/4-scale upright luminance image (480x270 for a 1080p frame). */
+        const val MOTION_FACTOR = 4
     }
 }
