@@ -28,7 +28,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     androidResources { localeFilters += listOf("en", "it") }
 }
@@ -38,6 +41,7 @@ dependencies {
     implementation(project(":core:parser"))
     implementation(project(":core:data"))
     implementation(project(":core:qrgen"))
+    implementation(libs.zxing.cpp.android)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_scanning">Scansione</string>
+    <string name="settings_custom_tab">Apri i link in una Custom Tab</string>
+    <string name="settings_custom_tab_desc">Disattivato: i link si aprono nell\'app che li gestisce (Instagram, YouTube…)</string>
+    <string name="settings_haptics">Feedback aptico</string>
+    <string name="settings_section_history">Cronologia</string>
+    <string name="settings_history_lock">Blocca la cronologia</string>
+    <string name="settings_history_lock_desc">Richiedi impronta, volto o blocco schermo per aprire la cronologia</string>
+    <string name="settings_history_pause">Sospendi la cronologia</string>
+    <string name="settings_history_pause_desc">Le nuove scansioni non vengono salvate finché è attivo</string>
+    <string name="settings_unlock_first">Apri prima la Cronologia e sbloccala</string>
+    <string name="settings_change_failed">Impossibile modificare questa impostazione</string>
+    <string name="settings_backup_locked">Esporta e importa</string>
+    <string name="settings_backup_locked_desc">Sblocca prima la cronologia (aprila e autenticati)</string>
+    <string name="settings_section_general">Generale</string>
+    <string name="settings_language">Lingua</string>
+    <string name="settings_language_desc">Scegli la lingua dell\'app</string>
+    <string name="settings_language_open">Cambia</string>
+    <string name="settings_about">Informazioni su Mira</string>
+    <string name="settings_about_body">Versione %1$s · GPL-3.0-or-later · nessun permesso internet</string>
+    <string name="settings_licenses">Licenze open source</string>
+    <string name="settings_licenses_body">zxing-cpp (Apache-2.0), ZXing (Apache-2.0), AndroidX e Jetpack Compose (Apache-2.0), SQLCipher (stile BSD), Public Suffix List (MPL-2.0)</string>
+</resources>

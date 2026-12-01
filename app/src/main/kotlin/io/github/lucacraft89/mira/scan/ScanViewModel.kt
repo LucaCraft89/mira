@@ -162,7 +162,8 @@ class ScanViewModel(
 
     fun onImagePicked(uri: Uri?) {
         if (uri == null) return
-        val c = _controller.value ?: return
+        // Decoding a still needs no camera: create the controller on demand (e.g. for an image shared into Mira).
+        val c = _controller.value ?: acquire()
         viewModelScope.launch {
             val bitmap = imageLoader.load(uri)
             if (bitmap == null) {

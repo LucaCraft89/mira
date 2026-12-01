@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_scanning">Scanning</string>
+    <string name="settings_custom_tab">Open links in a Custom Tab</string>
+    <string name="settings_custom_tab_desc">Off: links open in the app that handles them (Instagram, YouTube…)</string>
+    <string name="settings_haptics">Haptic feedback</string>
+    <string name="settings_section_history">History</string>
+    <string name="settings_history_lock">Lock history</string>
+    <string name="settings_history_lock_desc">Require your fingerprint, face or screen lock to open history</string>
+    <string name="settings_history_pause">Pause history</string>
+    <string name="settings_history_pause_desc">New scans are not saved while this is on</string>
+    <string name="settings_unlock_first">Open History and unlock it first</string>
+    <string name="settings_change_failed">Could not change this setting</string>
+    <string name="settings_backup_locked">Export and import</string>
+    <string name="settings_backup_locked_desc">Unlock history first (open History and authenticate)</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_desc">Choose the app language</string>
+    <string name="settings_language_open">Change</string>
+    <string name="settings_about">About Mira</string>
+    <string name="settings_about_body">Version %1$s · GPL-3.0-or-later · no internet permission</string>
+    <string name="settings_licenses">Open-source licences</string>
+    <string name="settings_licenses_body">zxing-cpp (Apache-2.0), ZXing (Apache-2.0), AndroidX and Jetpack Compose (Apache-2.0), SQLCipher (BSD-style), Public Suffix List (MPL-2.0)</string>
+</resources>
