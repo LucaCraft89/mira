@@ -65,6 +65,7 @@ fun ArOverlay(
     onLabelTapped: (String) -> Unit,
     modifier: Modifier = Modifier,
     topInsetPx: Float = 0f,
+    showCrosshair: Boolean = true,
 ) {
     val holder = remember { LastOverlays(emptyList()) }
     if (overlays.isNotEmpty()) holder.items = overlays
@@ -80,7 +81,7 @@ fun ArOverlay(
         // With several codes in view, a crosshair at the centre shows what the dock will pick. It lights up
         // when a code is under it (the tracker gives such a code the dock immediately).
         Crosshair(
-            visible = overlays.size > 1,
+            visible = showCrosshair && overlays.size > 1,
             locked = overlays.any { it.isDocked && pointInQuad(it.corners, boxSize.width / 2f, boxSize.height / 2f) },
         )
         for (item in shown) {

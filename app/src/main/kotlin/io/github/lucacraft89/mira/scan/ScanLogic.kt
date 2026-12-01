@@ -21,6 +21,14 @@ class ScanEventFilter {
     var lastHandledId: Long = Long.MIN_VALUE
         private set
 
+    /**
+     * Forget everything handled so far. A new controller (e.g. after returning from History) has a fresh tracker
+     * whose event ids restart at 1; keeping the old high-water mark would silently drop its haptics and history saves.
+     */
+    fun reset() {
+        lastHandledId = Long.MIN_VALUE
+    }
+
     /** Returns the not-yet-handled events in id order and remembers them. */
     fun accept(events: List<ScanEvent>): List<ScanEvent> {
         val fresh = events.filter { it.id > lastHandledId }.sortedBy { it.id }
@@ -30,13 +38,26 @@ class ScanEventFilter {
 }
 
 /** Gallery results shown through the dock while the camera keeps running. */
-data class GallerySelection(val codes: List<io.github.lucacraft89.mira.core.scanner.tracker.DockedCode>, val index: Int = 0) {
+data class GallerySelection(
+    val codes: List<io.github.lucacraft89.mira.core.scanner.tracker.DockedCode>,
+    val index: Int = 0,
+    /** Quad corners per code in image pixels (parallel to [codes]); empty when positions are unknown. */
+    val corners: List<List<io.github.lucacraft89.mira.core.scanner.tracker.Point>> = emptyList(),
+    val imageWidth: Int = 0,
+    val imageHeight: Int = 0,
+) {
     init {
         require(codes.isNotEmpty()) { "codes must not be empty" }
     }
 
     val current get() = codes[index.coerceIn(codes.indices)]
     fun next() = copy(index = (index + 1) % codes.size)
+
+    /** Select the code with this text; unchanged when absent. */
+    fun select(text: String): GallerySelection {
+        val i = codes.indexOfFirst { it.text == text }
+        return if (i < 0) this else copy(index = i)
+    }
 }
 
 /** Scales a (w, h) image down so its longest side is at most [maxSide]; never scales up. */

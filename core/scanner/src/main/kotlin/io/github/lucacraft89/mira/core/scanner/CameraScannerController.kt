@@ -90,6 +90,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private var camera: Camera? = null
     private var useFront = false
     private var released = false
+    @Volatile private var paused = false
     private var frameIndex = 0L
     private var tickJob: kotlinx.coroutines.Job? = null
 
@@ -143,7 +144,21 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private fun display(): Display? =
         ContextCompat.getSystemService(context, DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
 
+    override fun setPaused(paused: Boolean) {
+        if (this.paused == paused) return
+        this.paused = paused
+        if (paused) {
+            unbind()
+            reckoner.clear()
+            _surfaceRequest.value = null
+            _cameraState.value = _cameraState.value.copy(bound = false)
+        } else {
+            bindIfReady()
+        }
+    }
+
     private fun bindIfReady() {
+        if (paused) return
         prevSmall = null
         estimator.reset()
         reckoner.clear()
@@ -417,7 +432,12 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         )
         val source = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
         stillReader.read(source)
-            .mapNotNull { r -> r.text?.takeIf { it.isNotEmpty() }?.let { DecodedCode(it, r.format.name) } }
+            .mapNotNull { r ->
+                val text = r.text?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val p = r.position
+                val corners = listOf(p.topLeft, p.topRight, p.bottomRight, p.bottomLeft).map { Point(it.x.toFloat(), it.y.toFloat()) }
+                DecodedCode(text, r.format.name, corners)
+            }
             .distinctBy { it.text }
     }
 

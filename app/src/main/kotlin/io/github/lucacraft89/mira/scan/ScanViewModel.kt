@@ -44,6 +44,16 @@ data class ScanUiState(
     val galleryPosition: Pair<Int, Int>? = null,
     val camera: CameraUiState = CameraUiState(),
     val events: List<ScanEvent> = emptyList(),
+    /** Non-null while a picked image is shown instead of the camera. */
+    val galleryImage: GalleryImageUi? = null,
+)
+
+/** The picked image with its codes as overlays in *image* pixels (the UI maps them onto the displayed image). */
+class GalleryImageUi(
+    val bitmap: Bitmap,
+    val width: Int,
+    val height: Int,
+    val overlays: List<io.github.lucacraft89.mira.core.scanner.tracker.OverlayItem>,
 )
 
 /** One-shot UI effects for the screen. */
@@ -88,6 +98,8 @@ class ScanViewModel(
 
     private val gallery = MutableStateFlow<GallerySelection?>(null)
     private val eventFilter = ScanEventFilter()
+    private var galleryBitmap: Bitmap? = null
+    private val reportedFromGallery = HashSet<String>()
     private val effectChannel = Channel<ScanEffect>(Channel.BUFFERED)
     val effects: Flow<ScanEffect> = effectChannel.receiveAsFlow()
 
@@ -108,6 +120,7 @@ class ScanViewModel(
                     galleryPosition = g?.takeIf { it.codes.size > 1 }?.let { it.index + 1 to it.codes.size },
                     camera = cam,
                     events = t.events,
+                    galleryImage = galleryUi(g),
                 )
             }
         }
@@ -121,8 +134,19 @@ class ScanViewModel(
         }
     }
 
+    private fun galleryUi(g: GallerySelection?): GalleryImageUi? {
+        val bmp = galleryBitmap ?: return null
+        if (g == null || g.corners.size != g.codes.size) return null
+        val overlays = g.codes.mapIndexed { i, c ->
+            io.github.lucacraft89.mira.core.scanner.tracker.OverlayItem(c.text, c.text, c.format, g.corners[i], isDocked = i == g.index)
+        }
+        return GalleryImageUi(bmp, g.imageWidth, g.imageHeight, overlays)
+    }
+
     fun acquire(): ScannerController {
         _controller.value?.let { return it }
+        // A fresh controller has a fresh tracker whose event ids restart at 1.
+        eventFilter.reset()
         return controllerFactory().also { _controller.value = it }
     }
 
@@ -130,6 +154,9 @@ class ScanViewModel(
         val c = _controller.value ?: return
         _controller.value = null
         gallery.value = null
+        galleryBitmap = null
+        reportedFromGallery.clear()
+        eventFilter.reset()
         c.release()
     }
 
@@ -141,7 +168,7 @@ class ScanViewModel(
         for (e in fresh) {
             when (e) {
                 is ScanEvent.NewCode -> {
-                    gallery.value = null
+                    closeGallery()
                     if (settings.hapticsEnabled) effectChannel.trySend(ScanEffect.Haptic)
                     reportScan(e.code)
                 }
@@ -153,11 +180,38 @@ class ScanViewModel(
     }
 
     fun dismiss() {
-        if (gallery.value != null) gallery.value = null else _controller.value?.dismiss()
+        if (gallery.value != null) closeGallery() else _controller.value?.dismiss()
+    }
+
+    /** Leave the picked-image view and bring the live camera back. */
+    fun closeGallery() {
+        if (gallery.value == null && galleryBitmap == null) return
+        gallery.value = null
+        galleryBitmap = null // not recycled: Compose may still be drawing it for a frame
+        reportedFromGallery.clear()
+        _controller.value?.setPaused(false)
+    }
+
+    /** Tap on a label (or on the code itself in the picked image): pick that code for the dock. */
+    fun onLabelTapped(id: String) {
+        val g = gallery.value
+        if (g == null) {
+            _controller.value?.onLabelTapped(id)
+            return
+        }
+        val next = g.select(id)
+        gallery.value = next
+        reportGalleryCode(next.current)
+    }
+
+    private fun reportGalleryCode(code: DockedCode) {
+        if (reportedFromGallery.add(code.text)) reportScan(code)
     }
 
     fun cycleGallery() {
-        gallery.value = gallery.value?.next()
+        val next = gallery.value?.next() ?: return
+        gallery.value = next
+        reportGalleryCode(next.current)
     }
 
     fun onImagePicked(uri: Uri?) {
@@ -171,18 +225,30 @@ class ScanViewModel(
                 return@launch
             }
             val codes = runCatching { c.decodeImage(bitmap) }.getOrDefault(emptyList())
-            bitmap.recycle()
             if (codes.isEmpty()) {
+                bitmap.recycle()
                 effectChannel.trySend(ScanEffect.Message(ScanMessage.NO_CODE_IN_IMAGE))
                 return@launch
             }
-            val docked = codes.map { DockedCode(it.text, it.format) }
             // Passkey payloads never reach the dock or history, same as the live path.
-            val (fido, normal) = docked.partition { ContentParser.parse(it.text, it.format) is io.github.lucacraft89.mira.core.parser.Passkey }
+            val (fido, normal) = codes.partition { ContentParser.parse(it.text, it.format) is io.github.lucacraft89.mira.core.parser.Passkey }
             fido.firstOrNull()?.let { effectChannel.trySend(ScanEffect.Fido(it.text)) }
             if (normal.isNotEmpty()) {
-                gallery.value = GallerySelection(normal)
-                normal.forEach(::reportScan)
+                val quads = normal.map { it.corners ?: fullImageQuad(bitmap.width, bitmap.height) }
+                val selection = GallerySelection(
+                    codes = normal.map { DockedCode(it.text, it.format) },
+                    corners = quads,
+                    imageWidth = bitmap.width,
+                    imageHeight = bitmap.height,
+                )
+                // Show the picture instead of the camera; the bitmap lives until the gallery is closed.
+                galleryBitmap = bitmap
+                reportedFromGallery.clear()
+                gallery.value = selection
+                c.setPaused(true)
+                reportGalleryCode(selection.current)
+            } else {
+                bitmap.recycle()
             }
         }
     }
@@ -213,4 +279,13 @@ class ScanViewModel(
                 spoof = JvmSpoofDetector,
             ) as T
     }
+}
+
+/** Fallback highlight when a decoder gave no position: a quad around the middle of the image. */
+private fun fullImageQuad(w: Int, h: Int): List<io.github.lucacraft89.mira.core.scanner.tracker.Point> {
+    val x0 = w * 0.3f; val x1 = w * 0.7f; val y0 = h * 0.3f; val y1 = h * 0.7f
+    return listOf(
+        io.github.lucacraft89.mira.core.scanner.tracker.Point(x0, y0), io.github.lucacraft89.mira.core.scanner.tracker.Point(x1, y0),
+        io.github.lucacraft89.mira.core.scanner.tracker.Point(x1, y1), io.github.lucacraft89.mira.core.scanner.tracker.Point(x0, y1),
+    )
 }

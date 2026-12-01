@@ -93,7 +93,7 @@ fun ScanDock(
     val shape = if (sideRail) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
     Surface(
-        modifier = modifier,
+        modifier = modifier.swipeToDismiss(vertical = !sideRail, onDismiss = callbacks.onDismiss),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 3.dp,

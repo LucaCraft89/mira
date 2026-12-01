@@ -3,6 +3,7 @@ package io.github.lucacraft89.mira.core.scanner
 import android.graphics.Bitmap
 import androidx.camera.core.SurfaceRequest
 import androidx.lifecycle.LifecycleOwner
+import io.github.lucacraft89.mira.core.scanner.tracker.Point
 import io.github.lucacraft89.mira.core.scanner.tracker.TrackerState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -18,8 +19,8 @@ data class CameraUiState(
     val bound: Boolean = false,
 )
 
-/** A code decoded from a still image (gallery / share-in). */
-data class DecodedCode(val text: String, val format: String)
+/** A code decoded from a still image (gallery / share-in). [corners] are the 4 quad corners in bitmap pixels, when known. */
+data class DecodedCode(val text: String, val format: String, val corners: List<Point>? = null)
 
 /**
  * The single seam between the scanner UI and the camera/decoder pipeline.
@@ -61,6 +62,9 @@ interface ScannerController {
 
     /** Acknowledge one-shot events up to and including [upToId] (see ScannerTracker.consumeEvents). */
     fun consumeEvents(upToId: Long)
+
+    /** Pause (unbind the camera, e.g. while a picked image is shown) or resume the live camera. */
+    fun setPaused(paused: Boolean)
 
     /** Decode every code in a still image, with all robustness options on. Safe to call off the main thread. */
     suspend fun decodeImage(bitmap: Bitmap): List<DecodedCode>

@@ -63,6 +63,13 @@ class FakeScannerController(initial: TrackerState = TrackerState()) : ScannerCon
         _tracker.update { s -> s.copy(events = s.events.filter { it.id > upToId }) }
     }
 
+    var paused = false
+        private set
+
+    override fun setPaused(paused: Boolean) {
+        this.paused = paused
+    }
+
     override suspend fun decodeImage(bitmap: Bitmap): List<DecodedCode> = decodeResult
     override fun release() {
         released = true

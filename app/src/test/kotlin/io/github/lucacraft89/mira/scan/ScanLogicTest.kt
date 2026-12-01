@@ -117,4 +117,34 @@ class ScanLogicTest {
     @Test fun labelHandlesLabelWiderThanContainer() {
         assertEquals(0f, labelTopLeft(quad, 2000f, 40f, 1000f, 2000f, gap = 10f).first)
     }
+
+    @Test fun eventFilterResetLetsAFreshTrackersLowIdsThrough() {
+        val f = ScanEventFilter()
+        val code = DockedCode("a", "QRCode")
+        // First camera session handled events up to id 5.
+        assertEquals(1, f.accept(listOf(ScanEvent.NewCode(5, code))).size)
+        // A new controller restarts ids at 1: without a reset these would be dropped (no haptic, no history).
+        assertEquals(0, f.accept(listOf(ScanEvent.NewCode(1, code))).size)
+        f.reset()
+        assertEquals(1, f.accept(listOf(ScanEvent.NewCode(1, code))).size)
+    }
+
+    @Test fun gallerySelectPicksByTextAndIgnoresUnknown() {
+        val g = GallerySelection(listOf(DockedCode("a", "QRCode"), DockedCode("b", "QRCode")))
+        assertEquals("b", g.select("b").current.text)
+        assertEquals("a", g.select("zzz").current.text)
+    }
+
+    @Test fun fitRectCentresAndScalesToTheLimitingSide() {
+        // 1000x500 image in a 500x500 box: scale 0.5, letterboxed vertically.
+        val fit = FitRect.of(500, 500, 1000, 500)
+        assertEquals(0.5f, fit.scale)
+        assertEquals(0f, fit.offsetX)
+        assertEquals(125f, fit.offsetY)
+        val p = fit.map(io.github.lucacraft89.mira.core.scanner.tracker.Point(1000f, 500f))
+        assertEquals(500f, p.x)
+        assertEquals(375f, p.y)
+        // Degenerate sizes never crash.
+        assertEquals(1f, FitRect.of(0, 0, 10, 10).scale)
+    }
 }

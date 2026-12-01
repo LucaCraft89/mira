@@ -153,6 +153,9 @@ fun ScanScreen(
         if (granted) controller?.start(lifecycleOwner)
     }
 
+    // Back leaves a picked image and returns to the camera instead of leaving the screen.
+    androidx.activity.compose.BackHandler(enabled = state.galleryImage != null) { viewModel.closeGallery() }
+
     // One-shot tracker events and view-model effects.
     LaunchedEffect(state.events) { viewModel.handleEvents(state.events) }
     LaunchedEffect(viewModel) {
@@ -177,7 +180,7 @@ fun ScanScreen(
             onViewSize = { w, h -> viewModel.controller.value?.setViewSize(w, h) },
             onPinch = { viewModel.controller.value?.pinchZoom(it) },
             onTapFocus = { x, y -> viewModel.controller.value?.focusAt(x, y) },
-            onLabelTapped = { viewModel.controller.value?.onLabelTapped(it) },
+            onLabelTapped = viewModel::onLabelTapped,
             onTorch = { viewModel.controller.value?.setTorch(it) },
             onSwitchCamera = { viewModel.controller.value?.toggleCamera() },
             onZoom = { viewModel.controller.value?.setZoomRatio(it) },
@@ -221,13 +224,18 @@ fun ScanScreenContent(
     state.dock?.let { holder.model = it }
     val dockVisible = state.dock != null
     val cameraGranted = permission == CameraPermissionUi.Granted
+    val inGallery = state.galleryImage != null
+    // Camera-only chrome (controls, zoom, idle hint) is hidden while a picked image is shown.
+    val liveUi = cameraGranted && !inGallery
     val topInsetPx = with(density) { WindowInsets.statusBars.getTop(density) + 84.dp.toPx() }
 
     BoxWithConstraints(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
         val maxH = maxHeight
         val rail = useSideRail(maxWidth.value, maxHeight.value)
 
-        if (cameraGranted) {
+        if (state.galleryImage != null) {
+            GalleryViewer(image = state.galleryImage, onSelect = actions.onLabelTapped, topInsetPx = topInsetPx)
+        } else if (cameraGranted) {
             ScanViewfinder(
                 surfaceRequest = surfaceRequest,
                 onViewSize = actions.onViewSize,
@@ -260,7 +268,7 @@ fun ScanScreenContent(
                 .padding(top = 8.dp),
         )
 
-        if (cameraGranted && state.phase == OverlayPhase.Idle && !dockVisible) {
+        if (liveUi && state.phase == OverlayPhase.Idle && !dockVisible) {
             Surface(
                 modifier = Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
                 shape = CircleShape,
@@ -276,7 +284,7 @@ fun ScanScreenContent(
 
         if (rail) {
             // Controls on the start edge, dock as a rail on the end edge.
-            if (cameraGranted) {
+            if (liveUi) {
                 ScanControlButtons(
                     camera = state.camera,
                     onTorch = actions.onTorch,
@@ -297,7 +305,7 @@ fun ScanScreenContent(
                     .widthIn(max = 360.dp),
             ) {
                 SnackbarHost(snackbarHostState)
-                if (cameraGranted) ZoomSlider(state.camera, actions.onZoom, Modifier.fillMaxWidth())
+                if (liveUi) ZoomSlider(state.camera, actions.onZoom, Modifier.fillMaxWidth())
             }
             Box(
                 Modifier
@@ -334,7 +342,7 @@ fun ScanScreenContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SnackbarHost(snackbarHostState)
-                if (cameraGranted) {
+                if (liveUi) {
                     ScanControlButtons(
                         camera = state.camera,
                         onTorch = actions.onTorch,
