@@ -24,6 +24,10 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
+import io.github.lucacraft89.mira.core.scanner.debug.DebugQuads
+import io.github.lucacraft89.mira.core.scanner.debug.DebugStats
+import io.github.lucacraft89.mira.core.scanner.debug.MotionHint
+import io.github.lucacraft89.mira.core.scanner.debug.StatsCollector
 import io.github.lucacraft89.mira.core.scanner.decode.DecodePass
 import io.github.lucacraft89.mira.core.scanner.decode.LumaDecoder
 import io.github.lucacraft89.mira.core.scanner.decode.LumaFrame
@@ -32,6 +36,7 @@ import io.github.lucacraft89.mira.core.scanner.motion.DeadReckoner
 import io.github.lucacraft89.mira.core.scanner.motion.FrameDownsampler
 import io.github.lucacraft89.mira.core.scanner.motion.GrayImage
 import io.github.lucacraft89.mira.core.scanner.motion.MotionEstimator
+import io.github.lucacraft89.mira.core.scanner.motion.VelocityEstimator
 import io.github.lucacraft89.mira.core.scanner.decode.ScanPlan
 import io.github.lucacraft89.mira.core.scanner.tracker.Clock
 import io.github.lucacraft89.mira.core.scanner.tracker.Detection
@@ -120,9 +125,15 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         this.owner = owner
         if (tickJob == null) {
             tickJob = scope.launch {
+                var sinceStats = 0L
                 while (true) {
                     delay(TICK_MS)
                     _trackerState.value = tracker.onTick()
+                    sinceStats += TICK_MS
+                    if (sinceStats >= STATS_EVERY_MS) {
+                        sinceStats = 0
+                        if (_tuning.value.debugEnabled) publishDebugStats()
+                    }
                 }
             }
         }
@@ -173,8 +184,11 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private fun bindIfReady() {
         if (paused) return
         prevSmall = null
+        prevCaptureNs = 0L
         estimator.reset()
         reckoner.clear()
+        velocity.reset()
+        stats.reset()
         val provider = provider ?: return
         val owner = owner ?: return
         if (viewWidth <= 0 || viewHeight <= 0 || released) return
@@ -191,7 +205,10 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             .setResolutionSelector(
                 ResolutionSelector.Builder()
                     .setResolutionStrategy(
-                        ResolutionStrategy(Size(1920, 1080), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                        ResolutionStrategy(
+                            Size(_tuning.value.analysisHeight * 16 / 9, _tuning.value.analysisHeight),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                        ),
                     )
                     .build(),
             )
@@ -273,15 +290,31 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private var lumaReuse: ByteArray? = null
 
     @Volatile private var selfTestScheduled = false
+    @Volatile private var selfTestDone = false
+
+    // Instrumentation and prediction support (see DebugModels.kt).
+    private val stats = StatsCollector()
+    private val velocity = VelocityEstimator()
+    private var prevCaptureNs = 0L
+    @Volatile private var lastRaw: Map<String, List<Point>> = emptyMap()
+    @Volatile private var lastAnalysisSize = "-"
+    @Volatile private var lastCropText = "-"
+    @Volatile private var lastAutoZoomRatio = 0f
+    @Volatile private var lastAutoZoomAtMs = 0L
 
     private fun analyze(image: ImageProxy) {
+        val t0 = System.nanoTime()
         try {
             val vw = viewWidth.toFloat()
             val vh = viewHeight.toFloat()
             if (vw <= 0f || vh <= 0f) return
+            val tuning = _tuning.value
             if (!selfTestScheduled) {
                 selfTestScheduled = true
-                decodeExecutor.execute { runCatching { decoder.selfTest() } }
+                decodeExecutor.execute {
+                    runCatching { decoder.selfTest() }
+                    selfTestDone = true
+                }
             }
 
             val crop = image.cropRect
@@ -294,27 +327,76 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             buffer.position(0)
             buffer.get(planeBuf, 0, minOf(buffer.remaining(), planeBuf.size))
 
-            // 1) per-frame motion tracking
-            val (sw, sh) = FrameDownsampler.uprightSize(crop.width(), crop.height(), rotation, MOTION_FACTOR)
-            val idx = smallIdx xor 1
-            if (smallBufs[idx].size < sw * sh) smallBufs[idx] = ByteArray(sw * sh)
-            smallIdx = idx
-            val cur = FrameDownsampler.downsample(
-                planeBuf, rowStride, crop.left, crop.top, crop.width(), crop.height(), rotation, MOTION_FACTOR, smallBufs[idx],
-            )
-            val prev = prevSmall
-            prevSmall = cur
-            val motion = if (prev != null && prev.width == cur.width && prev.height == cur.height) {
-                estimator.estimate(prev, cur)?.transform
-            } else {
-                null
-            }
+            // Capture time: the sensor timestamp when it is on the elapsedRealtime clock (checked by plausibility),
+            // otherwise arrival minus an assumed pipeline delay. The frame age is only reported when it is real.
+            val arrivalMs = SystemClock.elapsedRealtime()
+            val tsNs = image.imageInfo.timestamp
+            val ageNs = SystemClock.elapsedRealtimeNanos() - tsNs
+            val realtimeClock = ageNs in 0..2_000_000_000L
+            val captureMs = if (realtimeClock) tsNs / 1_000_000 else arrivalMs - ASSUMED_PIPELINE_MS
+            val frameAgeMs = if (realtimeClock) ageNs / 1_000_000f else null
+            val dtMs = if (prevCaptureNs != 0L) (tsNs - prevCaptureNs) / 1_000_000f else 0f
+            prevCaptureNs = tsNs
+
             val (rw, rh) = PositionMapper.rotatedSize(crop.width(), crop.height(), rotation)
-            val now = SystemClock.elapsedRealtime()
-            val moved = reckoner.onMotion(motion, now)
-            if (moved.isNotEmpty()) {
-                val view = moved.mapValues { (_, c) -> PositionMapper.toViewCorners(c, crop.width(), crop.height(), rotation, vw, vh) }
-                _trackerState.value = tracker.onMotion(view)
+            lastAnalysisSize = "${image.width}x${image.height}"
+            lastCropText = "crop ${crop.width()}x${crop.height()}+${crop.left}+${crop.top}  rot $rotation"
+
+            // 1) per-frame motion tracking (can be switched off to compare against decode-only positions)
+            var downsampleMs = 0f
+            var motionMs = 0f
+            var motionOk = false
+            var inliers = 0
+            var confidence = 0f
+            if (tuning.motionTracking) {
+                val tD = System.nanoTime()
+                val (sw, sh) = FrameDownsampler.uprightSize(crop.width(), crop.height(), rotation, MOTION_FACTOR)
+                val idx = smallIdx xor 1
+                if (smallBufs[idx].size < sw * sh) smallBufs[idx] = ByteArray(sw * sh)
+                smallIdx = idx
+                val cur = FrameDownsampler.downsample(
+                    planeBuf, rowStride, crop.left, crop.top, crop.width(), crop.height(), rotation, MOTION_FACTOR, smallBufs[idx],
+                )
+                downsampleMs = (System.nanoTime() - tD) / 1_000_000f
+                val prev = prevSmall
+                prevSmall = cur
+                val tM = System.nanoTime()
+                val result = if (prev != null && prev.width == cur.width && prev.height == cur.height) {
+                    estimator.estimate(prev, cur)
+                } else {
+                    null
+                }
+                motionMs = (System.nanoTime() - tM) / 1_000_000f
+                val motion = result?.transform
+                if (result != null) {
+                    motionOk = true
+                    inliers = result.inliers
+                    confidence = result.confidence
+                    // Camera velocity in viewfinder px/s from the image-centre displacement.
+                    val cx = cur.width / 2f
+                    val cy = cur.height / 2f
+                    val (nx, ny) = result.transform.apply(cx, cy)
+                    velocity.onShift(
+                        (nx - cx) * MOTION_FACTOR * (vw / rw),
+                        (ny - cy) * MOTION_FACTOR * (vh / rh),
+                        dtMs,
+                    )
+                } else {
+                    velocity.onFailure()
+                }
+
+                val moved = reckoner.onMotion(motion, arrivalMs)
+                if (moved.isNotEmpty()) {
+                    val view = moved.mapValues { (_, c) -> PositionMapper.toViewCorners(c, crop.width(), crop.height(), rotation, vw, vh) }
+                    val hint = MotionHint(captureMs, velocity.vx, velocity.vy)
+                    _trackerState.value = tracker.onMotion(view, hint)
+                    if (tuning.debugEnabled) _debugQuads.value = DebugQuads(lastRaw.values.toList(), view.values.toList())
+                } else if (tuning.debugEnabled && _debugQuads.value.reckoned.isNotEmpty()) {
+                    _debugQuads.value = DebugQuads(lastRaw.values.toList(), emptyList())
+                }
+            } else {
+                prevSmall = null
+                velocity.reset()
             }
 
             // 2) kick off a decode if the decoder is free
@@ -325,8 +407,12 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                 lumaReuse = null
                 val token = reckoner.markDecodeStart()
                 val pass = plan.passFor(frameIndex++)
-                decodeExecutor.execute { decodeAndPublish(frame, token, pass, rw, rh) }
+                decodeExecutor.execute { decodeAndPublish(frame, token, pass, rw, rh, captureMs) }
             }
+
+            stats.onAnalysis(
+                arrivalMs, (System.nanoTime() - t0) / 1_000_000f, downsampleMs, motionMs, motionOk, inliers, confidence, frameAgeMs,
+            )
         } catch (_: Throwable) {
             // A bad frame must never kill the analysis loop.
         } finally {
@@ -334,7 +420,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         }
     }
 
-    private fun decodeAndPublish(frame: LumaFrame, token: Long, pass: DecodePass, uprightW: Int, uprightH: Int) {
+    private fun decodeAndPublish(frame: LumaFrame, token: Long, pass: DecodePass, uprightW: Int, uprightH: Int, captureMs: Long) {
         try {
             val options = BarcodeReader.Options(
                 tryHarder = true,
@@ -343,7 +429,9 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                 tryRotate = pass.tryRotate,
                 textMode = BarcodeReader.TextMode.PLAIN,
             )
+            val t0 = System.nanoTime()
             val results = decoder.decode(frame, options)
+            val decodeMs = (System.nanoTime() - t0) / 1_000_000f
             val vw = viewWidth.toFloat()
             val vh = viewHeight.toFloat()
             if (vw <= 0f || vh <= 0f) return
@@ -371,8 +459,10 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                 // `advanced` is in full-res upright crop space, same as zxing's positions.
                 Detection(text, formats.getValue(text), PositionMapper.scaleToView(c, uprightW, uprightH, vw, vh))
             }
+            lastRaw = raw.mapValues { (_, c) -> PositionMapper.scaleToView(c, uprightW, uprightH, vw, vh) }
             _trackerState.value = tracker.onFrame(Frame(vw, vh, detections))
             applyAutoZoom(biggest)
+            stats.onDecode(now, decodeMs, (now - captureMs).toFloat())
             lumaReuse = frame.data
         } catch (_: Throwable) {
             // keep decoding
@@ -383,8 +473,38 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
 
     private fun applyAutoZoom(sizeFraction: Float?) {
         val z = zoomSnapshot
-        val next = autoZoom.update(SystemClock.elapsedRealtime(), sizeFraction, z.ratio, z.min, z.max) ?: return
+        val now = SystemClock.elapsedRealtime()
+        val next = autoZoom.update(now, sizeFraction, z.ratio, z.min, z.max) ?: return
+        lastAutoZoomRatio = next
+        lastAutoZoomAtMs = now
         camera?.cameraControl?.setZoomRatio(next)
+    }
+
+    /** Publishes a stats snapshot (descriptive fields filled in here, numbers from the collector). */
+    private fun publishDebugStats() {
+        val now = SystemClock.elapsedRealtime()
+        val tuning = _tuning.value
+        val t = tracker.state
+        val z = zoomSnapshot
+        val base = DebugStats(
+            decodePath = when {
+                !selfTestDone -> "pending"
+                decoder.useRgbaFallback -> "RGBA fallback"
+                else -> "A8 luma"
+            },
+            analysisResolution = lastAnalysisSize,
+            cropAndRotation = lastCropText,
+            viewSize = "${viewWidth}x$viewHeight",
+            zoomRatio = z.ratio,
+            lastAutoZoom = if (lastAutoZoomAtMs == 0L) "-" else "%.2fx %.1fs ago".format(lastAutoZoomRatio, (now - lastAutoZoomAtMs) / 1000f),
+            trackedCodes = t.overlays.size,
+            phase = t.phase.name,
+            velocityX = velocity.vx,
+            velocityY = velocity.vy,
+        )
+        val snap = stats.snapshot(now, base)
+        val age = if (snap.frameAgeKnown) snap.frameAgeMsAvg else ASSUMED_PIPELINE_MS.toFloat()
+        _debugStats.value = snap.copy(appliedLeadMs = if (tuning.prediction) age + tuning.leadMs else 0f)
     }
 
     // ---- commands --------------------------------------------------------------------------
@@ -456,6 +576,10 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
 
     private companion object {
         const val TICK_MS = 100L
+        const val STATS_EVERY_MS = 300L
+
+        /** Assumed capture -> analyzer delay when the sensor clock is not comparable with elapsedRealtime. */
+        const val ASSUMED_PIPELINE_MS = 60L
 
         /** Motion is estimated on a 1/4-scale upright luminance image (480x270 for a 1080p frame). */
         const val MOTION_FACTOR = 4

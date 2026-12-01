@@ -9,6 +9,13 @@ interface SettingsReader {
 
     /** Haptic tick on new codes. */
     val hapticsEnabled: Boolean
+
+    /** Live tracking knobs (debug overlay); defaults are the shipping behaviour. */
+    val trackingTuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning
+        get() = io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning()
+
+    /** Called when the debug overlay changes a tuning value, so it can be persisted. */
+    fun onTuningChanged(tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning) {}
 }
 
 /** Default, process-local settings. */

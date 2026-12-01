@@ -46,6 +46,9 @@ data class ScanUiState(
     val events: List<ScanEvent> = emptyList(),
     /** Non-null while a picked image is shown instead of the camera. */
     val galleryImage: GalleryImageUi? = null,
+    /** Camera velocity for extrapolating outlines to display time. */
+    val motion: io.github.lucacraft89.mira.core.scanner.debug.MotionHint = io.github.lucacraft89.mira.core.scanner.debug.MotionHint.NONE,
+    val tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning = io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning(),
 )
 
 /** The picked image with its codes as overlays in *image* pixels (the UI maps them onto the displayed image). */
@@ -110,7 +113,7 @@ class ScanViewModel(
     val uiState: StateFlow<ScanUiState> = _controller
         .flatMapLatest { c ->
             if (c == null) flowOf(ScanUiState())
-            else combine(c.trackerState, c.cameraState, gallery) { t, cam, g ->
+            else combine(c.trackerState, c.cameraState, gallery, c.tuning) { t, cam, g, tun ->
                 val shown = g?.current ?: t.docked
                 ScanUiState(
                     phase = t.phase,
@@ -121,6 +124,8 @@ class ScanViewModel(
                     camera = cam,
                     events = t.events,
                     galleryImage = galleryUi(g),
+                    motion = t.motion,
+                    tuning = tun,
                 )
             }
         }
@@ -143,11 +148,30 @@ class ScanViewModel(
         return GalleryImageUi(bmp, g.imageWidth, g.imageHeight, overlays)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val debugStats: StateFlow<io.github.lucacraft89.mira.core.scanner.debug.DebugStats> = _controller
+        .flatMapLatest { it?.debugStats ?: flowOf(io.github.lucacraft89.mira.core.scanner.debug.DebugStats()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), io.github.lucacraft89.mira.core.scanner.debug.DebugStats())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val debugQuads: StateFlow<io.github.lucacraft89.mira.core.scanner.debug.DebugQuads> = _controller
+        .flatMapLatest { it?.debugQuads ?: flowOf(io.github.lucacraft89.mira.core.scanner.debug.DebugQuads()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), io.github.lucacraft89.mira.core.scanner.debug.DebugQuads())
+
+    /** Debug overlay changed a knob: apply it to the live pipeline and persist it. */
+    fun setTuning(tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning) {
+        _controller.value?.setTuning(tuning)
+        settings.onTuningChanged(tuning)
+    }
+
     fun acquire(): ScannerController {
         _controller.value?.let { return it }
         // A fresh controller has a fresh tracker whose event ids restart at 1.
         eventFilter.reset()
-        return controllerFactory().also { _controller.value = it }
+        return controllerFactory().also {
+            it.setTuning(settings.trackingTuning)
+            _controller.value = it
+        }
     }
 
     fun release() {

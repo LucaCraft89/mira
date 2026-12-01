@@ -24,7 +24,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
@@ -43,11 +42,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.lucacraft89.mira.core.parser.JvmSpoofDetector
+import io.github.lucacraft89.mira.core.scanner.debug.MotionHint
+import io.github.lucacraft89.mira.core.scanner.motion.Prediction
 import io.github.lucacraft89.mira.core.scanner.tracker.CornerSmoother
 import io.github.lucacraft89.mira.core.scanner.tracker.OverlayItem
 import io.github.lucacraft89.mira.core.scanner.tracker.OverlayPhase
 import io.github.lucacraft89.mira.core.scanner.tracker.Point
-import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
@@ -66,6 +66,11 @@ fun ArOverlay(
     modifier: Modifier = Modifier,
     topInsetPx: Float = 0f,
     showCrosshair: Boolean = true,
+    /** Camera velocity at the time the quads were valid; extrapolated to display time when [prediction] is on. */
+    motion: MotionHint = MotionHint.NONE,
+    prediction: Boolean = false,
+    leadMs: Int = 0,
+    smootherOmega: Float = SMOOTHER_OMEGA,
 ) {
     val holder = remember { LastOverlays(emptyList()) }
     if (overlays.isNotEmpty()) holder.items = overlays
@@ -85,31 +90,41 @@ fun ArOverlay(
             locked = overlays.any { it.isDocked && pointInQuad(it.corners, boxSize.width / 2f, boxSize.height / 2f) },
         )
         for (item in shown) {
-            key(item.id) { ArCode(item, visible = !lost, onLabelTapped, topInsetPx) }
+            key(item.id) { ArCode(item, visible = !lost, onLabelTapped, topInsetPx, motion, prediction, leadMs, smootherOmega) }
         }
     }
 }
 
 @Composable
-private fun ArCode(item: OverlayItem, visible: Boolean, onLabelTapped: (String) -> Unit, topInsetPx: Float) {
+private fun ArCode(
+    item: OverlayItem,
+    visible: Boolean,
+    onLabelTapped: (String) -> Unit,
+    topInsetPx: Float,
+    motion: MotionHint,
+    prediction: Boolean,
+    leadMs: Int,
+    omega: Float,
+) {
     val target by rememberUpdatedState(item.corners)
+    val motionNow by rememberUpdatedState(motion)
+    val predictionNow by rememberUpdatedState(prediction)
+    val leadNow by rememberUpdatedState(leadMs)
     // Positions now arrive every camera frame (motion tracking), so keep the spring stiff: just enough to hide jitter.
-    val smoother = remember { CornerSmoother(omega = SMOOTHER_OMEGA) }
+    val smoother = remember(omega) { CornerSmoother(omega = omega) }
     var corners by remember { mutableStateOf(item.corners) }
 
-    // Spring-smooth the 4 corners; the loop idles (no frame callbacks) once the quad has settled.
-    LaunchedEffect(Unit) {
-        snapshotFlow { target }.collectLatest { t ->
-            var last = withFrameNanosCompat()
-            while (true) {
-                val now = withFrameNanosCompat()
-                val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                last = now
-                val next = smoother.update(t, dt)
-                val moved = maxMovement(corners, next)
-                corners = next
-                if (moved < 0.05f) break
-            }
+    // Every display frame: take the latest measured corners, extrapolate them to *now* using the camera velocity
+    // (frame age + lead), then spring-smooth. Running at vsync rate also makes motion smoother than the 30 Hz
+    // camera updates. Cheap: 4 points per code.
+    LaunchedEffect(smoother) {
+        var last = withFrameNanosCompat()
+        while (true) {
+            val frameNs = withFrameNanosCompat()
+            val dt = ((frameNs - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            last = frameNs
+            val (dx, dy) = Prediction.shift(motionNow, android.os.SystemClock.elapsedRealtime(), leadNow, predictionNow)
+            corners = smoother.update(Prediction.apply(target, dx, dy), dt)
         }
     }
 
@@ -257,12 +272,6 @@ private fun Crosshair(visible: Boolean, locked: Boolean) {
 }
 
 private suspend fun withFrameNanosCompat(): Long = androidx.compose.runtime.withFrameNanos { it }
-
-private fun maxMovement(a: List<Point>, b: List<Point>): Float {
-    var m = 0f
-    for (i in 0 until min(a.size, b.size)) m = maxOf(m, hypot(abs(a[i].x - b[i].x), abs(a[i].y - b[i].y)))
-    return m
-}
 
 /** Ray-casting point-in-polygon, shared with tests. */
 internal fun pointInQuad(c: List<Point>, px: Float, py: Float): Boolean {

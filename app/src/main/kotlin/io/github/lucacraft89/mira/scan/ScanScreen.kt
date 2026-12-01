@@ -247,6 +247,10 @@ fun ScanScreenContent(
                     phase = state.phase,
                     onLabelTapped = actions.onLabelTapped,
                     topInsetPx = topInsetPx,
+                    motion = state.motion,
+                    prediction = state.tuning.prediction,
+                    leadMs = state.tuning.leadMs,
+                    smootherOmega = state.tuning.smootherOmega,
                 )
             }
         } else {
