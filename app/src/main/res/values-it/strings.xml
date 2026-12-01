@@ -5,4 +5,110 @@
     <string name="nav_create">Crea</string>
     <string name="nav_settings">Impostazioni</string>
     <string name="scan_idle_hint">Inquadra un codice QR o un codice a barre</string>
+
+    <!-- Permesso fotocamera -->
+    <string name="perm_title">Serve l’accesso alla fotocamera</string>
+    <string name="perm_rationale">Mira legge i codici in tempo reale con la fotocamera. Non viene registrato né inviato nulla: la scansione avviene interamente sul tuo dispositivo.</string>
+    <string name="perm_denied_forever">L’accesso alla fotocamera è disattivato per Mira. Apri le impostazioni dell’app e consenti il permesso Fotocamera per scansionare.</string>
+    <string name="perm_grant">Consenti fotocamera</string>
+    <string name="perm_open_settings">Apri impostazioni</string>
+
+    <!-- Controlli -->
+    <string name="cd_flash_on">Accendi il flash</string>
+    <string name="cd_flash_off">Spegni il flash</string>
+    <string name="cd_switch_camera">Cambia fotocamera</string>
+    <string name="cd_gallery">Scansiona da un’immagine</string>
+    <string name="cd_zoom">Zoom</string>
+    <string name="cd_viewfinder">Anteprima della fotocamera</string>
+    <string name="cd_copy">Copia</string>
+    <string name="cd_share">Condividi</string>
+    <string name="cd_dismiss">Chiudi</string>
+    <string name="cd_more">Altre opzioni</string>
+    <string name="cd_warning">Avviso</string>
+    <string name="cd_next_code">Mostra il codice successivo nell’immagine</string>
+
+    <!-- Overlay / tipi -->
+    <string name="type_link">Link</string>
+    <string name="type_wifi">Wi-Fi</string>
+    <string name="type_contact">Contatto</string>
+    <string name="type_calendar">Evento</string>
+    <string name="type_phone">Telefono</string>
+    <string name="type_sms">Messaggio</string>
+    <string name="type_email">Email</string>
+    <string name="type_geo">Posizione</string>
+    <string name="type_payment">Pagamento</string>
+    <string name="type_otp">2FA</string>
+    <string name="type_passkey">Passkey</string>
+    <string name="type_text">Testo</string>
+    <string name="type_barcode">Codice a barre</string>
+    <string name="cd_label_open">Mostra il codice %1$s nel riquadro</string>
+
+    <!-- Azioni principali -->
+    <string name="action_open">Apri</string>
+    <string name="action_connect">Connetti</string>
+    <string name="action_copy_password">Copia password</string>
+    <string name="action_add_contact">Aggiungi contatto</string>
+    <string name="action_add_event">Aggiungi al calendario</string>
+    <string name="action_call">Chiama</string>
+    <string name="action_message">Scrivi</string>
+    <string name="action_email">Invia email</string>
+    <string name="action_open_map">Apri mappa</string>
+    <string name="action_pay">Paga con…</string>
+    <string name="action_add_authenticator">Aggiungi ad authenticator</string>
+    <string name="action_copy">Copia</string>
+
+    <!-- Campi -->
+    <string name="field_password">Password</string>
+    <string name="field_security">Sicurezza</string>
+    <string name="field_hidden_network">Rete nascosta</string>
+    <string name="field_hidden_yes">Sì</string>
+    <string name="field_iban">IBAN</string>
+    <string name="field_beneficiary">Nome</string>
+    <string name="field_amount">Importo</string>
+    <string name="field_bic">BIC</string>
+    <string name="field_reference">Causale</string>
+    <string name="field_network">Rete</string>
+    <string name="field_phone">Telefono</string>
+    <string name="field_email">Email</string>
+    <string name="field_when">Quando</string>
+    <string name="field_location">Dove</string>
+    <string name="field_format">Formato</string>
+    <string name="field_message">Messaggio</string>
+    <string name="security_open">Aperta</string>
+    <string name="tap_to_reveal">Tocca per mostrare</string>
+    <string name="show_more">Mostra tutto</string>
+    <string name="show_less">Mostra meno</string>
+    <string name="gallery_position">Immagine · %1$d / %2$d</string>
+    <string name="gallery_single">Da immagine</string>
+
+    <!-- Avvisi sui link -->
+    <string name="warn_lookalike">Indirizzo ingannevole</string>
+    <string name="warn_raw_ip">Indirizzo IP diretto</string>
+    <string name="warn_http">Non cifrato (http)</string>
+    <string name="warn_shortener">Link accorciato</string>
+    <string name="warn_userinfo">Credenziali nascoste nell’indirizzo</string>
+    <string name="warn_non_web">Non è un link web</string>
+    <string name="notice_blocked">Questo tipo di link può eseguire codice o leggere file sul telefono, quindi Mira non lo apre. Puoi comunque copiare o condividere il testo.</string>
+    <string name="notice_wep">Android non può aggiungere reti WEP. Copia la password e connettiti a mano dalle impostazioni Wi-Fi.</string>
+    <string name="notice_iban_invalid">Questo IBAN sembra non valido. Controlla i dati prima di pagare.</string>
+    <string name="notice_otp">Segreto nascosto. I codici di autenticazione non vengono mai salvati nella cronologia.</string>
+
+    <!-- Menu altro -->
+    <string name="more_copy_raw">Copia testo grezzo</string>
+    <string name="more_share">Condividi</string>
+    <string name="more_view_raw">Mostra testo grezzo</string>
+    <string name="raw_title">Testo grezzo</string>
+    <string name="raw_close">Chiudi</string>
+
+    <!-- Messaggi -->
+    <string name="msg_no_app">Nessuna app su questo dispositivo può gestirlo</string>
+    <string name="msg_copied">Copiato</string>
+    <string name="msg_password_copied">Password copiata</string>
+    <string name="msg_wep_copied">Android non supporta il WEP. Password copiata</string>
+    <string name="msg_wifi_failed">Impossibile aggiungere questa rete</string>
+    <string name="msg_no_authenticator">Nessuna app di autenticazione trovata su questo dispositivo</string>
+    <string name="msg_no_passkey">Nessun gestore di passkey su questo dispositivo</string>
+    <string name="msg_blocked">Questo tipo di link è bloccato per la tua sicurezza</string>
+    <string name="msg_no_code_in_image">Nessun codice trovato in quell’immagine</string>
+    <string name="msg_image_failed">Impossibile leggere quell’immagine</string>
 </resources>
