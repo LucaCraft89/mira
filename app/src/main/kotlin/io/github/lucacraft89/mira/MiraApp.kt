@@ -1,6 +1,14 @@
 package io.github.lucacraft89.mira
 
 import android.net.Uri
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -39,6 +47,43 @@ sealed interface Route {
     data class ShowQr(val text: String) : Route
 }
 
+/** Offers the previous run's crash report (if any) for copying. */
+@Composable
+private fun CrashReportDialog() {
+    val context = LocalContext.current
+    var report by remember { mutableStateOf(CrashReporter.read(context)) }
+    val text = report ?: return
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { CrashReporter.clear(context); report = null },
+        title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.crash_title)) },
+        text = {
+            androidx.compose.foundation.layout.Column(
+                Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+            ) {
+                androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.crash_body))
+                androidx.compose.material3.Text(
+                    text.take(1500),
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Mira crash report", text))
+                CrashReporter.clear(context)
+                report = null
+            }) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.crash_copy)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = { CrashReporter.clear(context); report = null }) {
+                androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.crash_dismiss))
+            }
+        },
+    )
+}
+
 @Composable
 fun MiraApp(launchRequest: LaunchRequest? = null, onLaunchHandled: () -> Unit = {}) {
     MiraTheme {
@@ -50,6 +95,7 @@ fun MiraApp(launchRequest: LaunchRequest? = null, onLaunchHandled: () -> Unit = 
             factory = ScanViewModel.Factory(context, container.settings, container.recorder),
         )
         val pop: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
+        CrashReportDialog()
 
         LaunchedEffect(launchRequest) {
             val request = launchRequest ?: return@LaunchedEffect

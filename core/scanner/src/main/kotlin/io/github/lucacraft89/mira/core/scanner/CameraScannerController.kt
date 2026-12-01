@@ -135,7 +135,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     override fun start(owner: LifecycleOwner) {
         check(!released) { "controller released" }
         this.owner = owner
-        gyro.start()
+        runCatching { gyro.start() }
         if (tickJob == null) {
             tickJob = scope.launch {
                 var sinceStats = 0L
@@ -172,7 +172,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         tickJob?.cancel()
         unbind()
         scope.cancel()
-        gyro.stop()
+        runCatching { gyro.stop() }
         decodeExecutor.shutdown()
         analysisExecutor.shutdown()
         analysisExecutor.awaitTermination(500, TimeUnit.MILLISECONDS)
@@ -186,13 +186,13 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         if (this.paused == paused) return
         this.paused = paused
         if (paused) {
-            gyro.stop()
+            runCatching { gyro.stop() }
             unbind()
             reckoner.clear()
             _surfaceRequest.value = null
             _cameraState.value = _cameraState.value.copy(bound = false)
         } else {
-            gyro.start()
+            runCatching { gyro.start() }
             bindIfReady()
         }
     }

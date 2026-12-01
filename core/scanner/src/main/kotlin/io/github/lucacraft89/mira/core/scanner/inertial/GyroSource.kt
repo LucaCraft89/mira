@@ -14,22 +14,38 @@ import android.os.HandlerThread
  * without the high-sampling-rate permission, which is plenty for ~100 ms intervals.
  */
 class GyroSource(context: Context, private val buffer: GyroBuffer) : SensorEventListener {
-    private val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-    private val gyro: Sensor? = manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    private val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    private val gyro: Sensor? = runCatching { manager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE) }.getOrNull()
     private var thread: HandlerThread? = null
 
-    val available: Boolean get() = gyro != null
+    /** False when there is no gyroscope or the platform refused the registration. */
+    @Volatile
+    var available: Boolean = gyro != null
+        private set
 
+    /** Never throws: the gyro is an optional enhancement and must not be able to stop the camera. */
     fun start() {
         val sensor = gyro ?: return
         if (thread != null) return
         val t = HandlerThread("mira-gyro").also { it.start() }
-        thread = t
-        manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_FASTEST, Handler(t.looper))
+        val registered = try {
+            // 200 Hz is the most an app may ask for without HIGH_SAMPLING_RATE_SENSORS (Android 12+ throws above it).
+            manager?.registerListener(this, sensor, SAMPLING_PERIOD_US, Handler(t.looper)) == true
+        } catch (_: SecurityException) {
+            false
+        } catch (_: RuntimeException) {
+            false
+        }
+        if (registered) {
+            thread = t
+        } else {
+            t.quitSafely()
+            available = false
+        }
     }
 
     fun stop() {
-        manager.unregisterListener(this)
+        runCatching { manager?.unregisterListener(this) }
         thread?.quitSafely()
         thread = null
         buffer.clear()
@@ -41,4 +57,9 @@ class GyroSource(context: Context, private val buffer: GyroBuffer) : SensorEvent
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    companion object {
+        /** 5000 us = 200 Hz, the platform limit for apps without the high-sampling-rate permission. */
+        const val SAMPLING_PERIOD_US = 5_000
+    }
 }
