@@ -196,3 +196,20 @@ core/qrgen/         → encoder + styled renderer + SVG writer + scannability ch
 4. **Create + style editor + scannability guard + PNG/SVG**
 5. **Integration:** share-in (text + image), QS tile, shortcuts, gallery scan
 6. **Release:** export/import, EN+IT, store metadata, signed-release workflow, GitHub Releases + IzzyOnDroid
+
+---
+
+## 10. Implementation status (v0.1.0)
+
+All six milestones are implemented. Differences from the plan above, and what is still open:
+
+* **Distribution:** GitHub Releases (Obtainium) and IzzyOnDroid only; F-Droid dropped (see §8).
+* **Scanner:** analysis is 1080p, not 720p (measured, `docs/DECODING_BASELINE.md`); outlines are tracked between decodes with vision + gyroscope and drawn inside the preview frame (`docs/TRACKING.md`). A debug overlay (Settings → Developer) exposes the pipeline.
+* **Picked images:** open in their own viewer (camera paused) with the same highlighting and selection, instead of showing over the live camera.
+* **Link safety:** look-alike detection uses a JVM script-mixing check; the platform ICU `SpoofChecker` is not in the public SDK stubs.
+* **Languages:** the per-app language picker opens the system per-app language screen (Android 13+); on Android 11-12 the app follows the system language. EN and IT.
+* **UI:** the zoom slider is a standard Material 3 slider; the dock content morphs but the dock container does not.
+* **Front camera:** works, without inertial tracking.
+* **Crash reporting:** no upload; the last crash is shown on next launch with a Copy button.
+* **Verification:** see `docs/VERIFY_ON_DEVICE.md` for what has and has not been run on a real device.
+

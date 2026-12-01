@@ -2,7 +2,7 @@
 
 All notable changes to Mira. Release notes on GitHub are taken from the section matching the tag.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-01
 First release.
 - Live scanner with an AR overlay that stays on the code while the phone moves (vision + gyroscope tracking, drawn inside the camera frame), crosshair and tap selection for several codes, auto-zoom for small codes.
 - Reads QR, Micro QR, Data Matrix, Aztec, PDF417, EAN/UPC, Code 39/93/128, ITF, Codabar and more; inverted, tilted and damaged codes included.

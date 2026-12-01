@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- No INTERNET permission, by design. CI fails the build if it ever shows up. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -12,6 +13,7 @@
         android:name=".MiraApplication"
         android:allowBackup="false"
         android:localeConfig="@xml/locales_config"
+        tools:ignore="UnusedAttribute"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"

@@ -1,8 +1,27 @@
-# Things that cannot be verified without a device
+# Device verification status
 
-1. **Corner position space.** `PositionMapper` assumes zxing-cpp returns corner positions in the *cropped, rotated-upright* image. Check: point the camera at a QR in portrait and landscape; the outline must hug the code. If it is rotated/mirrored, change only `PositionMapper.toViewCorners`.
-2. **ViewPort alignment.** Preview and analysis share one `ViewPort` (FILL_CENTER). The outline must stay aligned when the window is resized (split-screen, rotation).
-3. **Auto-zoom feel.** Thresholds in `AutoZoomConfig`: confirm it does not fight the user or oscillate.
-4. **Frame rate per pass.** Log `analyze()` time on a mid-range phone; if plain frames exceed ~60 ms drop to 720p for the invert/rotate passes only.
-5. **Lens comparison.** Run the printed fixture set (or `tools/gen_fixtures.py` output shown on a second screen) against Lens and against Mira; record the two hit rates here.
-6. **R8**: the release build must still decode (zxing-cpp JNI uses reflection on `Options`/`Result`).
+Things that cannot be proven by unit tests, and what is known. Device used so far: Xiaomi 23013PC75G, Android 15 (API 35).
+
+## Verified on a device
+* **Camera, decoding and overlay alignment** (portrait): the outline sits on the code; corner positions are in the
+  cropped, rotated-upright space as assumed (`PositionMapper`).
+* **Luma decode path**: the 8-bit luma bitmap path works natively (`path A8 luma` in the debug report), so the RGBA
+  fallback is not in use. A start-up self-test guards it.
+* **Latency and tracking** (see `TRACKING.md`): frame age ~100 ms, per-frame motion tracking, gyro calibration reaches
+  `active`, in-frame outline drawing is aligned, fast swings are tracked far better than the decode-only baseline.
+* **Haptics**, picked-image viewer, swipe-to-dismiss, crosshair selection, debug overlay and report.
+* **Unified signing key**: CI builds carry the release certificate (SHA-256 `19:F0:64:38:...:57:3E`).
+
+## Not yet verified on a device (please test and report)
+* **The minified release APK** (R8): only debug builds have been run. R8 reports no missing rules and the zxing-cpp
+  and SQLCipher keep rules are in place, but the first run of a release build is the real test: scan a code, open
+  History, create and export a QR.
+* **History**: first biometric unlock (Keystore + RSA-OAEP key wrapping), scans saved while locked appearing after
+  unlock (the pending log needs the biometric prompt to also authorise the time-bound log key), search, pin,
+  encrypted export/import round trip, behaviour after removing the screen lock.
+* **Create**: style editor, the scannability check against real zxing-cpp decoding of Mira's own renders, PNG/SVG
+  export and share (FileProvider), full-screen brightness.
+* **Wi-Fi connect** (`ACTION_WIFI_ADD_NETWORKS`) on different OEMs; contact/calendar/phone/map intents.
+* **Share-in** (text and image), Quick Settings tile, launcher shortcuts.
+* **Landscape and large screens**, the front camera (no inertial support there), 60 fps (not offered on the test phone).
+* Italian strings: written by the developer assistant, not reviewed by a native speaker.
