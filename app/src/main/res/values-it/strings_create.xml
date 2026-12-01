@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="create_title">Crea codice QR</string>
+    <string name="create_cd_back">Indietro</string>
+    <string name="create_cd_preview">Anteprima del codice QR</string>
+    <string name="create_tab_content">Contenuto</string>
+    <string name="create_tab_style">Stile</string>
+    <string name="create_preview_empty">Compila il modulo per vedere il codice QR</string>
+    <string name="create_too_long">Il contenuto è troppo lungo per un codice QR</string>
+    <string name="create_ok">OK</string>
+    <string name="create_cancel">Annulla</string>
+    <string name="create_close">Chiudi</string>
+    <string name="create_save">Salva</string>
+    <string name="create_share">Condividi</string>
+    <string name="create_fullscreen">Schermo intero</string>
+    <string name="create_export">Esporta</string>
+    <string name="create_edit_style">Modifica stile</string>
+
+    <!-- Types -->
+    <string name="create_type_url">Link</string>
+    <string name="create_type_text">Testo</string>
+    <string name="create_type_wifi">Wi-Fi</string>
+    <string name="create_type_contact">Contatto</string>
+    <string name="create_type_email">Email</string>
+    <string name="create_type_sms">SMS</string>
+    <string name="create_type_phone">Telefono</string>
+
+    <!-- Fields -->
+    <string name="create_f_url">Indirizzo web</string>
+    <string name="create_f_text">Testo</string>
+    <string name="create_f_ssid">Nome rete (SSID)</string>
+    <string name="create_f_security">Sicurezza</string>
+    <string name="create_f_password">Password</string>
+    <string name="create_f_hidden">Rete nascosta</string>
+    <string name="create_f_first_name">Nome</string>
+    <string name="create_f_last_name">Cognome</string>
+    <string name="create_f_phone">Telefono</string>
+    <string name="create_f_email">Email</string>
+    <string name="create_f_org">Organizzazione</string>
+    <string name="create_f_email_to">A</string>
+    <string name="create_f_subject">Oggetto</string>
+    <string name="create_f_body">Messaggio</string>
+    <string name="create_f_number">Numero di telefono</string>
+    <string name="create_f_message">Messaggio</string>
+    <string name="create_wifi_wpa">WPA2 / WPA3</string>
+    <string name="create_wifi_wep">WEP</string>
+    <string name="create_wifi_none">Nessuna</string>
+
+    <!-- Field errors -->
+    <string name="create_err_required">Obbligatorio</string>
+    <string name="create_err_url">Inserisci un indirizzo web valido, senza spazi</string>
+    <string name="create_err_email">Inserisci un indirizzo email valido</string>
+    <string name="create_err_phone">Inserisci un numero di telefono valido</string>
+    <string name="create_err_wpa_length">Le password WPA hanno da 8 a 63 caratteri</string>
+
+    <!-- Style editor -->
+    <string name="create_s_presets">Stili salvati</string>
+    <string name="create_presets_empty">Nessuno stile salvato</string>
+    <string name="create_preset_save">Salva lo stile attuale</string>
+    <string name="create_preset_name">Nome dello stile</string>
+    <string name="create_preset_delete">Elimina</string>
+    <string name="create_s_foreground">Colore del codice</string>
+    <string name="create_s_background">Colore dello sfondo</string>
+    <string name="create_color_custom">Colore personalizzato</string>
+    <string name="create_s_gradient">Sfumatura</string>
+    <string name="create_s_gradient_start">Colore iniziale della sfumatura</string>
+    <string name="create_s_gradient_end">Colore finale della sfumatura</string>
+    <string name="create_s_angle">Angolo</string>
+    <string name="create_gradient_linear">Lineare</string>
+    <string name="create_gradient_radial">Radiale</string>
+    <string name="create_s_dots">Punti</string>
+    <string name="create_s_eye_frame">Cornice degli occhi</string>
+    <string name="create_s_eye_ball">Centro degli occhi</string>
+    <string name="create_shape_square">Quadrato</string>
+    <string name="create_shape_rounded">Arrotondato</string>
+    <string name="create_shape_circle">Cerchio</string>
+    <string name="create_shape_diamond">Rombo</string>
+    <string name="create_s_logo">Logo al centro</string>
+    <string name="create_logo_pick">Scegli immagine</string>
+    <string name="create_logo_change">Cambia immagine</string>
+    <string name="create_logo_remove">Rimuovi</string>
+    <string name="create_s_logo_size">Dimensione del logo</string>
+    <string name="create_s_logo_padding">Margine del logo</string>
+    <string name="create_logo_ec_note">Con un logo la correzione errori sale a H. Tieni il logo piccolo per mantenere il codice leggibile.</string>
+    <string name="create_s_quiet">Zona di rispetto</string>
+    <string name="create_modules_fmt">%1$d moduli</string>
+    <string name="create_s_ec">Correzione errori</string>
+    <string name="create_ec_forced">La correzione errori è fissa a H finché c\'è un logo.</string>
+
+    <!-- Colour picker -->
+    <string name="create_picker_title">Colore personalizzato</string>
+    <string name="create_picker_hue">Tonalità</string>
+    <string name="create_picker_saturation">Saturazione</string>
+    <string name="create_picker_value">Luminosità</string>
+    <string name="create_picker_hex">Esadecimale</string>
+
+    <!-- Scannability guard -->
+    <string name="create_guard_idle">Il controllo di lettura parte quando il codice è completo</string>
+    <string name="create_guard_checking">Verifico che si legga…</string>
+    <string name="create_guard_ok">Si legge senza problemi</string>
+    <string name="create_guard_warn">Non si legge in modo affidabile</string>
+    <string name="create_guard_contrast">Contrasto %1$s:1</string>
+    <string name="create_issue_low_contrast">Il contrasto è troppo basso (%1$s:1, ne servono almeno 3:1)</string>
+    <string name="create_issue_inverted">Codice chiaro su sfondo scuro: molti lettori non lo leggono</string>
+    <string name="create_issue_logo_large">Il logo copre troppo del codice</string>
+    <string name="create_issue_logo_finder">Il logo si sovrappone a un occhio d\'angolo</string>
+    <string name="create_issue_logo_ec">Con un logo serve la correzione errori H</string>
+    <string name="create_issue_quiet">La zona di rispetto è troppo piccola</string>
+    <string name="create_issue_decode_failed">La scansione di prova del codice è fallita</string>
+    <string name="create_issue_decode_mismatch">La scansione di prova ha letto un contenuto diverso</string>
+
+    <!-- Export -->
+    <string name="create_export_title">Esporta</string>
+    <string name="create_export_resolution">Risoluzione PNG</string>
+    <string name="create_px_fmt">%1$d px</string>
+    <string name="create_export_png">Salva PNG</string>
+    <string name="create_export_svg">Salva SVG</string>
+    <string name="create_share_image">Condividi immagine</string>
+    <string name="create_share_text">Condividi come testo</string>
+    <string name="create_share_title">Condividi codice QR</string>
+    <string name="create_export_note">I file vengono salvati dove scegli. L\'SVG è vettoriale e non dipende dalla risoluzione.</string>
+
+    <!-- Messages -->
+    <string name="create_msg_saved_history">Salvato nella cronologia</string>
+    <string name="create_msg_file_saved">File salvato</string>
+    <string name="create_msg_export_failed">Impossibile salvare il file</string>
+    <string name="create_msg_oom">Memoria insufficiente per questa dimensione, provane una più piccola</string>
+    <string name="create_msg_no_app">Nessuna app può gestirlo</string>
+    <string name="create_msg_preset_saved">Stile salvato</string>
+    <string name="create_msg_preset_name">Inserisci un nome per lo stile</string>
+    <string name="create_msg_logo_failed">Impossibile caricare l\'immagine</string>
+</resources>
