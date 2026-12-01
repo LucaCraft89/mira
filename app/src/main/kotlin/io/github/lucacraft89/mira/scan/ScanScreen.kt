@@ -1,6 +1,16 @@
 package io.github.lucacraft89.mira.scan
 
 import android.Manifest
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import io.github.lucacraft89.mira.scan.debug.DeviceInfo
+import io.github.lucacraft89.mira.scan.debug.DebugReport
+import io.github.lucacraft89.mira.scan.debug.DebugQuadsLayer
+import io.github.lucacraft89.mira.scan.debug.DebugOverlay
+import io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning
+import io.github.lucacraft89.mira.core.scanner.debug.DebugStats
+import io.github.lucacraft89.mira.core.scanner.debug.DebugQuads
+import io.github.lucacraft89.mira.BuildConfig
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -105,6 +115,8 @@ fun ScanScreen(
     val snackbar = remember { SnackbarHostState() }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val debugStats by viewModel.debugStats.collectAsStateWithLifecycle()
+    val debugQuads by viewModel.debugQuads.collectAsStateWithLifecycle()
     val controller by viewModel.controller.collectAsStateWithLifecycle()
     val surfaceRequest by remember(controller) {
         controller?.surfaceRequest ?: MutableStateFlow<SurfaceRequest?>(null)
@@ -200,6 +212,18 @@ fun ScanScreen(
     }
 
     ScanScreenContent(
+        debugStats = debugStats,
+        debugQuads = debugQuads,
+        onTuning = viewModel::setTuning,
+        onCopyReport = {
+            val report = DebugReport.build(
+                debugStats, state.tuning,
+                DeviceInfo(android.os.Build.MODEL, android.os.Build.VERSION.SDK_INT, BuildConfig.VERSION_NAME),
+            )
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Mira tracking report", report))
+            notify(ScanMessage.COPIED)
+        },
         state = state,
         permission = permission,
         surfaceRequest = surfaceRequest,
@@ -218,6 +242,10 @@ fun ScanScreenContent(
     snackbarHostState: SnackbarHostState,
     actions: ScanActions,
     modifier: Modifier = Modifier,
+    debugStats: DebugStats = DebugStats(),
+    debugQuads: DebugQuads = DebugQuads(),
+    onTuning: (TrackingTuning) -> Unit = {},
+    onCopyReport: () -> Unit = {},
 ) {
     val density = LocalDensity.current
     val holder = remember { DockHolder() }
@@ -252,6 +280,7 @@ fun ScanScreenContent(
                     leadMs = state.tuning.leadMs,
                     smootherOmega = state.tuning.smootherOmega,
                 )
+                if (state.tuning.debugEnabled) DebugQuadsLayer(debugQuads)
             }
         } else {
             CameraPermissionPrompt(
@@ -260,6 +289,20 @@ fun ScanScreenContent(
                 onOpenSettings = actions.onOpenAppSettings,
                 modifier = Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 480.dp),
             )
+        }
+
+        if (state.tuning.debugEnabled && !inGallery) {
+            // Capped and scrollable so the expanded panel never runs off small screens.
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Start))
+                    .padding(top = 72.dp, start = 8.dp)
+                    .heightIn(max = maxH * 0.55f)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                DebugOverlay(debugStats, state.tuning, onTuning, onCopyReport)
+            }
         }
 
         ScanToolbar(

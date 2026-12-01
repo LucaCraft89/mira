@@ -49,6 +49,8 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
 
     override val openLinksInCustomTab: Boolean get() = _values.value.openLinksInCustomTab
     override val hapticsEnabled: Boolean get() = _values.value.hapticsEnabled
+    override val trackingTuning get() = tuning.value
+    override fun onTuningChanged(tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning) = setTuning(tuning)
 
     fun setOpenLinksInCustomTab(enabled: Boolean) {
         _values.value = _values.value.copy(openLinksInCustomTab = enabled)
