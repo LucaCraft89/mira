@@ -1,0 +1,76 @@
+{
+ "scene_url": {
+  "codes": [
+   {
+    "text": "https://github.com/LucaCraft89/mira",
+    "format": "QRCode",
+    "corners": [
+     [
+      315.4,
+      742.5
+     ],
+     [
+      806.5,
+      785.4
+     ],
+     [
+      763.6,
+      1276.5
+     ],
+     [
+      272.5,
+      1233.6
+     ]
+    ]
+   }
+  ]
+ },
+ "scene_multi": {
+  "codes": [
+   {
+    "text": "WIFI:T:WPA;S:Cafe Mira;P:mira-guest-2026;;",
+    "format": "QRCode",
+    "corners": [
+     [
+      201.1,
+      868.9
+     ],
+     [
+      561.1,
+      831.1
+     ],
+     [
+      598.9,
+      1191.1
+     ],
+     [
+      238.9,
+      1228.9
+     ]
+    ]
+   },
+   {
+    "text": "https://example.com/menu",
+    "format": "QRCode",
+    "corners": [
+     [
+      703.8,
+      1402.4
+     ],
+     [
+      926.6,
+      1433.8
+     ],
+     [
+      895.2,
+      1656.6
+     ],
+     [
+      672.4,
+      1625.2
+     ]
+    ]
+   }
+  ]
+ }
+}

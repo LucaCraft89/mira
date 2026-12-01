@@ -71,6 +71,20 @@ android {
     }
 
     androidResources { localeFilters += listOf("en", "it") }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { test ->
+                // Screenshot rendering is opt-in (./gradlew :app:testDebugUnitTest -Pscreenshots): it is slow and writes files.
+                test.systemProperty("mira.screenshots", (findProperty("screenshots") ?: "").toString())
+                if (findProperty("screenshots") != null) test.systemProperty("roborazzi.test.record", "true")
+                // Normal runs skip the screenshot renderers entirely (no Robolectric sandbox start-up, no files written).
+                if (findProperty("screenshots") == null) test.exclude("**/screenshots/**")
+                test.systemProperty("mira.screenshots.out", rootProject.layout.projectDirectory.dir("fastlane/metadata/android").asFile.absolutePath)
+            }
+        }
+    }
 }
 
 dependencies {
@@ -99,4 +113,12 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // Store screenshots: the real Compose screens rendered on the JVM (see StoreScreenshots).
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

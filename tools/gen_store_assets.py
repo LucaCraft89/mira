@@ -53,7 +53,30 @@ def feature(w: int = 1024, h: int = 500) -> Image.Image:
     return img
 
 
+def wide(w: int, h: int, glyph_unit: float, title_size: int, tag_size: int, small_size: int) -> Image.Image:
+    """README banner / social preview: glyph left, name and tagline right, same palette as the store graphic."""
+    img = Image.new("RGB", (w, h), BLUE)
+    d = ImageDraw.Draw(img)
+    for y in range(h):
+        t = y / h
+        d.line([(0, y), (w, y)], fill=(int(0x3D * (1 - 0.35 * t)), int(0x5A * (1 - 0.35 * t)), int(0xFE * (1 - 0.25 * t))))
+    gx = w * 0.08 - 30 * glyph_unit
+    gy = (h - 48 * glyph_unit) / 2 - 30 * glyph_unit
+    draw_glyph(d, gx, gy, glyph_unit, WHITE, (0x33, 0x4A, 0xD6))
+    bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    reg = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    x = w * 0.08 + 48 * glyph_unit + w * 0.05
+    d.text((x, h * 0.20), "Mira", font=ImageFont.truetype(bold, title_size), fill=WHITE)
+    d.text((x + 6, h * 0.20 + title_size * 1.25), "QR & Barcode Scanner", font=ImageFont.truetype(reg, tag_size), fill=(225, 232, 255))
+    d.text((x + 6, h * 0.20 + title_size * 1.25 + tag_size * 1.5), "Private. Offline. Open source.", font=ImageFont.truetype(reg, small_size), fill=(190, 205, 255))
+    return img
+
+
 def main() -> None:
+    docs = ROOT / "docs" / "images"
+    docs.mkdir(parents=True, exist_ok=True)
+    wide(1280, 360, 5.2, 112, 40, 28).save(docs / "banner.png")
+    wide(1280, 640, 8.6, 150, 52, 36).save(docs / "social-preview.png")
     for loc in ("en-US", "it-IT"):
         images = ROOT / "fastlane" / "metadata" / "android" / loc / "images"
         images.mkdir(parents=True, exist_ok=True)

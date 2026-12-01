@@ -1,37 +1,121 @@
-# Mira – QR & Barcode Scanner
+<p align="center">
+  <img src="docs/images/banner.png" alt="Mira – QR & Barcode Scanner" width="100%">
+</p>
 
-A fast, private QR and barcode scanner for Android with an AR-style overlay that stays glued to the code while you move.
-Free and open source (GPL-3.0-or-later). **No internet permission, no Google Play Services, no analytics.**
+<p align="center">
+  <b>A fast, private QR and barcode scanner for Android with an AR overlay that stays glued to the code while you move.</b>
+</p>
 
-<img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="Mira icon">
+<p align="center">
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/LucaCraft89/mira?include_prereleases&label=release&color=3D5AFE"></a>
+  <a href="https://github.com/LucaCraft89/mira/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LucaCraft89/mira/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-3D5AFE"></a>
+  <img alt="Android 11+" src="https://img.shields.io/badge/Android-11%2B-3DDC84">
+  <img alt="No internet permission" src="https://img.shields.io/badge/internet%20permission-none-success">
+</p>
+
+---
+
+## Why Mira
+
+* **It cannot phone home.** The app declares no `INTERNET` permission at all, and CI fails the build if one ever appears. No analytics, no ads, no Google Play Services.
+* **It scans what other scanners miss.** Small, tilted, inverted, blurry or damaged codes, with automatic zoom for tiny ones.
+* **It feels like AR.** The outline is drawn into the camera frame itself and follows the code with vision *and* gyroscope tracking, so it stays attached when you move fast.
+* **It does one job well:** scan, read, act. No image-search fallback, no shopping results.
 
 ## Features
-* Live scanning with a tracking overlay (vision + gyroscope), crosshair/tap selection when several codes are in view, auto-zoom for small codes, and scanning from a picked photo.
-* Link-safety warnings (look-alike domains, raw IPs, shorteners, `http://`, user-info tricks); dangerous schemes are never launched.
-* Wi-Fi, contacts, calendar, phone/SMS/email, maps, payments; one-time-password and passkey codes are never stored.
-* Encrypted history behind biometrics, with search, pins, notes and password-protected export/import.
-* QR creator with a style editor, scannability check, PNG/SVG export; share any text to Mira for an instant full-screen QR.
-* Share-in, Quick Settings tile, launcher shortcuts. English and Italian.
+
+**Scan**
+* Live overlay with a crosshair: aim at one of several codes, or tap it
+* QR, Micro QR, Data Matrix, Aztec, PDF417, EAN/UPC, Code 39/93/128, ITF, Codabar and more
+* Scan from a photo: pick an image and tap any code in it
+* Flash, camera switch, pinch to zoom, tap to focus, auto-zoom for small codes
+
+**Act safely**
+* Links open in the app that handles them (or a Custom Tab). Look-alike domains, raw IP addresses, URL shorteners, `http://` and `user@host` tricks are flagged. `intent:`, `file:`, `content:` and similar schemes are never launched
+* Wi-Fi (connect), contacts, calendar events, phone, SMS, email, maps, payments (SEPA / crypto)
+* One-time-password (`otpauth://`) and passkey (`FIDO:/`) codes are handed off and **never stored**
+
+**History, kept private**
+* Encrypted on the device, behind your fingerprint, face or screen lock; the key lives in the Android Keystore
+* Search, pin, rename, notes; password-protected export and import
+
+**Create**
+* QR codes for links, text, Wi-Fi, contacts, email, SMS and phone numbers
+* Style editor (colours, gradients, dot and eye shapes, centre logo) with a **scannability check** that tells you if the result will not scan reliably
+* Export PNG or SVG; share any text to Mira to show it as a full-screen QR code
+
+**Android integration:** share-in (text and images), Quick Settings tile, launcher shortcuts, themed icon, English and Italian.
 
 ## Install
-* **GitHub Releases:** download the signed APK from the [Releases](../../releases) page. Verify it against `SHA256SUMS.txt`.
-* **Obtainium:** add this repository's URL as a source; it follows the GitHub releases.
-* Every build, including the CI test builds, is signed with the same key, so any build updates over any other.
-* Requires Android 11 (API 30) or newer.
 
-## Build
+| | |
+|---|---|
+| **GitHub Releases** | Download the signed APK from [Releases](../../releases/latest) |
+| **Obtainium** | [Add Mira to Obtainium](obtainium://add/https://github.com/LucaCraft89/mira) (updates straight from the releases) |
+
+Requires Android 11 (API 30) or newer. Every build, test builds included, is signed with the same key, so any build updates over any other.
+
+<details>
+<summary><b>Verify your download</b></summary>
+
+Each release ships `SHA256SUMS.txt`:
+
 ```bash
-./gradlew :app:assembleDebug     # debug APK in app/build/outputs/apk/debug
-./gradlew test                   # unit tests
+sha256sum -c SHA256SUMS.txt
 ```
-JDK 21 and the Android SDK (platform 37.2) are required. Releases are built by CI; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Documentation
-* [SPEC.md](SPEC.md): product and technical specification
-* [docs/TRACKING.md](docs/TRACKING.md): how the outline tracking works and how to read the debug overlay
-* [docs/DECODING_BASELINE.md](docs/DECODING_BASELINE.md): decoder measurements behind the scanning defaults
-* [docs/VERIFY_ON_DEVICE.md](docs/VERIFY_ON_DEVICE.md): checks that need a real device
-* [PRIVACY.md](PRIVACY.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [CHANGELOG.md](CHANGELOG.md)
+The signing certificate's SHA-256 fingerprint is:
+
+```
+19:F0:64:38:CF:03:DC:61:39:42:B4:F4:0E:20:63:37:44:6A:31:B4:85:8F:EA:19:E9:65:62:0E:B3:64:57:3E
+```
+
+Check it on a downloaded APK with `apksigner verify --print-certs mira-<version>.apk`.
+</details>
+
+## Privacy at a glance
+
+| | |
+|---|---|
+| Network | No internet permission; nothing can leave the phone |
+| Camera | Only while the scanner is open; picked photos go through the system photo picker |
+| History | Encrypted at rest, locked by default, one-time-password and passkey codes never saved |
+| Crashes | Shown on the next launch with a *Copy* button; never uploaded |
+
+Details in [PRIVACY.md](PRIVACY.md).
+
+## Build from source
+
+You need JDK 21 and the Android SDK (platform 37.2).
+
+```bash
+./gradlew :app:assembleDebug   # APK in app/build/outputs/apk/debug
+./gradlew test                 # unit tests (500+)
+```
+
+Releases are built and signed by CI; see [docs/RELEASING.md](docs/RELEASING.md).
+
+<details>
+<summary><b>How it is built</b></summary>
+
+Kotlin, Jetpack Compose with Material 3 Expressive, Navigation 3, CameraX, [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) for decoding, Room on SQLCipher for history. No dependency injection framework.
+
+```
+app/             screens (scan, history, create, settings), navigation, entry points
+core/scanner/    CameraX pipeline, decoding, motion and gyro tracking, tracker state machine
+core/parser/     content-type parsers and link-safety checks (pure Kotlin)
+core/data/       encrypted history, keystore, export/import crypto
+core/qrgen/      QR encoder, styled renderers (PNG/SVG), scannability check (pure Kotlin)
+```
+
+Design notes: [SPEC.md](SPEC.md) · how the outline tracking works: [docs/TRACKING.md](docs/TRACKING.md) · decoder measurements: [docs/DECODING_BASELINE.md](docs/DECODING_BASELINE.md) · what is verified on real devices: [docs/VERIFY_ON_DEVICE.md](docs/VERIFY_ON_DEVICE.md)
+</details>
+
+## Status
+
+Version 0.1.0 is the first release. See the [changelog](CHANGELOG.md) and the list of [things still to verify on devices](docs/VERIFY_ON_DEVICE.md). Bug reports with the debug overlay's *Copy report* output (Settings → Developer) are especially useful.
 
 ## License
+
 GPL-3.0-or-later, see [LICENSE](LICENSE). Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

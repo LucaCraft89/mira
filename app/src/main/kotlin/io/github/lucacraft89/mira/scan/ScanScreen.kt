@@ -2,6 +2,7 @@
 package io.github.lucacraft89.mira.scan
 
 import android.Manifest
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.graphics.toArgb
 import io.github.lucacraft89.mira.core.scanner.OverlayStyle
 import androidx.compose.foundation.verticalScroll
@@ -256,6 +257,7 @@ fun ScanScreenContent(
     debugQuads: DebugQuads = DebugQuads(),
     onTuning: (TrackingTuning) -> Unit = {},
     onCopyReport: () -> Unit = {},
+    viewfinderBackdrop: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val holder = remember { DockHolder() }
@@ -279,6 +281,7 @@ fun ScanScreenContent(
                 onViewSize = actions.onViewSize,
                 onPinch = actions.onPinch,
                 onTapFocus = actions.onTapFocus,
+                backdrop = viewfinderBackdrop,
             ) {
                 ArOverlay(
                     overlays = state.overlays,

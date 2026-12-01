@@ -42,6 +42,8 @@ fun ScanViewfinder(
     onPinch: (Float) -> Unit,
     onTapFocus: (x: Float, y: Float) -> Unit,
     modifier: Modifier = Modifier,
+    /** Drawn under the camera surface and the overlay; only used by store-screenshot rendering (null in the app). */
+    backdrop: (@Composable BoxScope.() -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val onPinchState by rememberUpdatedState(onPinch)
@@ -77,6 +79,7 @@ fun ScanViewfinder(
                 }
             },
     ) {
+        backdrop?.invoke(this)
         surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.fillMaxSize()) }
         overlay()
         val fp = focusPoint
