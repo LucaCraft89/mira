@@ -394,10 +394,30 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
 
     private fun createOverlayEffect(): OverlayEffect {
         val thread = overlayThread ?: HandlerThread("mira-overlay").also { it.start(); overlayThread = it }
-        return OverlayEffect(CameraEffect.PREVIEW, 0, Handler(thread.looper)) {
+        return OverlayEffect(CameraEffect.PREVIEW, 0, SafeHandler(thread.looper) { overlayFailed() }) {
             // The effect failed at runtime: fall back to the Compose outlines.
             _tuning.value = _tuning.value.copy(frameOverlay = false)
         }.also { effect -> effect.setOnDrawListener { frame -> drawOutlines(frame) } }
+    }
+
+    /**
+     * CameraX renders the effect on our thread and can throw from its own runnables (e.g. `updateTexImage` on a preview
+     * surface that is being torn down by a rebind/release). Uncaught, that kills the app, so swallow it and fall back
+     * to the Compose outlines.
+     */
+    private class SafeHandler(looper: android.os.Looper, private val onFailure: () -> Unit) : Handler(looper) {
+        override fun dispatchMessage(msg: android.os.Message) {
+            try {
+                super.dispatchMessage(msg)
+            } catch (e: RuntimeException) {
+                onFailure()
+            }
+        }
+    }
+
+    private fun overlayFailed() {
+        if (released) return
+        if (_tuning.value.frameOverlay) _tuning.value = _tuning.value.copy(frameOverlay = false)
     }
 
     /** Called on the overlay thread for every preview frame, just before it is displayed. */
