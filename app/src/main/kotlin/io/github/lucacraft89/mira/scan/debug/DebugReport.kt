@@ -22,6 +22,9 @@ object DebugReport {
     /** One decimal, never NaN/Infinity ("n/a" instead). */
     fun f1(v: Float): String = if (v.isFinite()) String.format(Locale.ROOT, "%.1f", v) else "n/a"
 
+    /** Two decimals, never NaN/Infinity ("n/a" instead). */
+    fun f2(v: Float): String = if (v.isFinite()) String.format(Locale.ROOT, "%.2f", v) else "n/a"
+
     fun build(stats: DebugStats, tuning: TrackingTuning, device: DeviceInfo): String = buildString {
         fun line(s: String) = append(s).append('\n')
         fun kv(k: String, v: String) = line("  ${k.padEnd(22)}$v")
@@ -45,6 +48,9 @@ object DebugReport {
         kv("lead", "${tuning.leadMs} ms")
         kv("smoother omega", f1(tuning.smootherOmega))
         kv("analysis height", "${tuning.analysisHeight} px")
+        kv("inertial", tuning.inertial.toString())
+        kv("display latency", "${tuning.displayLatencyMs} ms")
+        kv("target fps", tuning.targetFps.toString())
         line("[pipeline]")
         kv("analysis fps", f1(stats.analysisFps))
         kv("analysis", "avg ${f1(stats.analysisMsAvg)} ms / max ${f1(stats.analysisMsMax)} ms")
@@ -53,6 +59,8 @@ object DebugReport {
         kv("motion ok", "${f1(stats.motionOkPercent)} %")
         kv("motion inliers", f1(stats.motionInliersAvg))
         kv("motion confidence", f1(stats.motionConfidenceAvg))
+        kv("fps range", stats.fpsRange)
+        kv("re-sync error", "avg ${f1(stats.resyncErrorPxAvg)} px / max ${f1(stats.resyncErrorPxMax)} px")
         line("[decode]")
         kv("decode", "avg ${f1(stats.decodeMsAvg)} ms / max ${f1(stats.decodeMsMax)} ms")
         kv("decodes per second", f1(stats.decodesPerSecond))
@@ -62,6 +70,10 @@ object DebugReport {
         kv("frame age", "${f1(stats.frameAgeMsAvg)} ms (${if (stats.frameAgeKnown) "known" else "unknown"})")
         kv("applied lead", "${f1(stats.appliedLeadMs)} ms")
         kv("camera velocity", "vx ${f1(stats.velocityX)} / vy ${f1(stats.velocityY)} px/s")
+        kv("inertial state", stats.inertialState)
+        kv("gyro gain", "x ${f2(stats.gyroGainX)} / y ${f2(stats.gyroGainY)} / roll ${f2(stats.gyroGainRoll)}")
+        kv("gyro rate", "${f1(stats.gyroHz)} Hz")
+        kv("focal length", "${f1(stats.focalPx)} px (${stats.focalSource})")
         line("[geometry]")
         kv("analysis resolution", stats.analysisResolution)
         kv("crop/rotation", stats.cropAndRotation)

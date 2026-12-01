@@ -59,6 +59,7 @@ fun DebugOverlay(
     ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val f = DebugReport::f1
+            val f2 = DebugReport::f2
             val ageText = if (stats.frameAgeKnown) "${f(stats.frameAgeMsAvg)}ms" else "?"
             Text(
                 (if (expanded) "v " else "> ") + "DEBUG  " +
@@ -89,6 +90,10 @@ fun DebugOverlay(
                 Line("frame age", "${f(stats.frameAgeMsAvg)} ms (${if (stats.frameAgeKnown) "known" else "unknown"})")
                 Line("applied lead", "${f(stats.appliedLeadMs)} ms")
                 Line("velocity", "vx ${f(stats.velocityX)} vy ${f(stats.velocityY)} px/s")
+                Line("inertial", stats.inertialState)
+                Line("gyro gain x/y/roll", "${f2(stats.gyroGainX)} / ${f2(stats.gyroGainY)} / ${f2(stats.gyroGainRoll)}")
+                Line("gyro Hz", f(stats.gyroHz))
+                Line("focal", "${f(stats.focalPx)} px (${stats.focalSource})")
 
                 Section("Geometry")
                 Line("analysis", stats.analysisResolution)
@@ -98,6 +103,9 @@ fun DebugOverlay(
                 Line("last auto-zoom", stats.lastAutoZoom)
                 Line("tracked codes", stats.trackedCodes.toString())
                 Line("phase", stats.phase)
+                Line("fps range", stats.fpsRange)
+                Line("re-sync error", "avg ${f(stats.resyncErrorPxAvg)} / max ${f(stats.resyncErrorPxMax)} px")
+                Text("dead-reckoning drift at each fresh decode", style = Mono.copy(color = DimColor, fontSize = 9.sp))
 
                 Section("History")
                 Sparkline("fps", stats.history.fps)
@@ -113,6 +121,25 @@ fun DebugOverlay(
                     SmallChip("Prediction", tuning.prediction) {
                         onTuning(tuning.copy(prediction = !tuning.prediction))
                     }
+                    SmallChip("Inertial (gyro)", tuning.inertial) {
+                        onTuning(tuning.copy(inertial = !tuning.inertial))
+                    }
+                }
+                Stepper("Display latency ms", "${tuning.displayLatencyMs}",
+                    onMinus = {
+                        onTuning(tuning.copy(displayLatencyMs = (tuning.displayLatencyMs - 10).coerceIn(TrackingTuning.MIN_DISPLAY_LATENCY_MS, TrackingTuning.MAX_DISPLAY_LATENCY_MS)))
+                    },
+                    onPlus = {
+                        onTuning(tuning.copy(displayLatencyMs = (tuning.displayLatencyMs + 10).coerceIn(TrackingTuning.MIN_DISPLAY_LATENCY_MS, TrackingTuning.MAX_DISPLAY_LATENCY_MS)))
+                    },
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Target fps (rebinds camera)", style = Mono, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        val opts = TrackingTuning.TARGET_FPS_OPTIONS
+                        val next = opts[(opts.indexOf(tuning.targetFps) + 1).mod(opts.size)]
+                        onTuning(tuning.copy(targetFps = next))
+                    }) { Text("${tuning.targetFps} >", style = Mono.copy(color = AccentColor)) }
                 }
                 Stepper("Lead ms", "${tuning.leadMs}",
                     onMinus = {

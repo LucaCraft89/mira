@@ -73,6 +73,9 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
                 it[LEAD_MS] = clamped.leadMs
                 it[SMOOTHER_OMEGA] = clamped.smootherOmega
                 it[ANALYSIS_HEIGHT] = clamped.analysisHeight
+                it[INERTIAL] = clamped.inertial
+                it[DISPLAY_LATENCY_MS] = clamped.displayLatencyMs
+                it[TARGET_FPS] = clamped.targetFps
             }
         }
     }
@@ -87,6 +90,9 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
                 leadMs = p[LEAD_MS] ?: d.leadMs,
                 smootherOmega = p[SMOOTHER_OMEGA] ?: d.smootherOmega,
                 analysisHeight = p[ANALYSIS_HEIGHT] ?: d.analysisHeight,
+                inertial = p[INERTIAL] ?: d.inertial,
+                displayLatencyMs = p[DISPLAY_LATENCY_MS] ?: d.displayLatencyMs,
+                targetFps = p[TARGET_FPS] ?: d.targetFps,
             ),
         )
     }
@@ -96,6 +102,8 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
         smootherOmega = (if (t.smootherOmega.isNaN()) TrackingTuning().smootherOmega else t.smootherOmega)
             .coerceIn(TrackingTuning.MIN_OMEGA, TrackingTuning.MAX_OMEGA),
         analysisHeight = if (t.analysisHeight in TrackingTuning.ANALYSIS_HEIGHTS) t.analysisHeight else TrackingTuning().analysisHeight,
+        displayLatencyMs = t.displayLatencyMs.coerceIn(TrackingTuning.MIN_DISPLAY_LATENCY_MS, TrackingTuning.MAX_DISPLAY_LATENCY_MS),
+        targetFps = if (t.targetFps in TrackingTuning.TARGET_FPS_OPTIONS) t.targetFps else TrackingTuning().targetFps,
     )
 
     private companion object {
@@ -105,6 +113,9 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
         val LEAD_MS = intPreferencesKey("tuning_lead_ms")
         val SMOOTHER_OMEGA = floatPreferencesKey("tuning_smoother_omega")
         val ANALYSIS_HEIGHT = intPreferencesKey("tuning_analysis_height")
+        val INERTIAL = booleanPreferencesKey("tuning_inertial")
+        val DISPLAY_LATENCY_MS = intPreferencesKey("tuning_display_latency_ms")
+        val TARGET_FPS = intPreferencesKey("tuning_target_fps")
         val CUSTOM_TAB = booleanPreferencesKey("open_links_custom_tab")
         val HAPTICS = booleanPreferencesKey("haptics")
     }

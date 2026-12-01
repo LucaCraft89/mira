@@ -29,6 +29,9 @@ object FakeDebug {
         decodeLatencyMsAvg = 92f, analysisResolution = "1920x1080", cropAndRotation = "crop 0,0 rot 90",
         viewSize = "1080x2400", zoomRatio = 2f, lastAutoZoom = "1.0 -> 2.0", trackedCodes = 1, phase = "Tracking",
         velocityX = 120f, velocityY = -35f, appliedLeadMs = 85f,
+        inertialState = "active", gyroGainX = 0.98f, gyroGainY = 1.03f, gyroGainRoll = 1.01f, gyroHz = 200f,
+        focalPx = 1450f, focalSource = "camera2 intrinsics", resyncErrorPxAvg = 6.5f, resyncErrorPxMax = 18f,
+        fpsRange = "30-30",
         history = StatsHistory(wave(30f, 2f), wave(11f, 4f), wave(38f, 12f), wave(45f, 6f)),
     )
 

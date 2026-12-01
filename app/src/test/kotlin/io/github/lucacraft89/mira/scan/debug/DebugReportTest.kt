@@ -58,6 +58,37 @@ class DebugReportTest {
         assertEquals(1, SeriesStats.of(stats.history.fps).count)
     }
 
+    @Test fun includesInertialTuningAndStats() {
+        val stats = DebugStats(
+            inertialState = "active", gyroGainX = 0.98f, gyroGainY = 1.034f, gyroGainRoll = 1f, gyroHz = 200f,
+            focalPx = 1450f, focalSource = "intrinsics", resyncErrorPxAvg = 6.5f, resyncErrorPxMax = 18f,
+            fpsRange = "60-60",
+        )
+        val text = DebugReport.build(stats, TrackingTuning(inertial = false, displayLatencyMs = 80, targetFps = 60), device)
+        assertTrue(text.contains("inertial              false"))
+        assertTrue(text.contains("80 ms"))
+        assertTrue(text.contains("target fps"))
+        assertTrue(text.contains("active"))
+        assertTrue(text.contains("x 0.98 / y 1.03 / roll 1.00"))
+        assertTrue(text.contains("200.0 Hz"))
+        assertTrue(text.contains("1450.0 px (intrinsics)"))
+        assertTrue(text.contains("avg 6.5 px / max 18.0 px"))
+        assertTrue(text.contains("60-60"))
+    }
+
+    @Test fun newStatsAreNanSafe() {
+        val nan = Float.NaN
+        val text = DebugReport.build(
+            DebugStats(gyroGainX = nan, gyroGainY = Float.POSITIVE_INFINITY, gyroGainRoll = nan, gyroHz = nan,
+                focalPx = nan, resyncErrorPxAvg = nan, resyncErrorPxMax = Float.NEGATIVE_INFINITY),
+            TrackingTuning(), device,
+        )
+        assertFalse(text.contains("NaN"))
+        assertFalse(text.contains("Infinity"))
+        assertEquals("n/a", DebugReport.f2(nan))
+        assertEquals("1.50", DebugReport.f2(1.5f))
+    }
+
     @Test fun formatIsLocaleIndependent() {
         assertEquals("1.5", DebugReport.f1(1.5f))
         assertEquals("n/a", DebugReport.f1(Float.NaN))
