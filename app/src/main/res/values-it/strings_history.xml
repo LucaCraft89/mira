@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Elenco -->
+    <string name="history_title">Cronologia</string>
+    <string name="history_cd_back">Indietro</string>
+    <string name="history_search_hint">Cerca nella cronologia</string>
+    <string name="history_search_clear">Cancella ricerca</string>
+    <string name="history_section_pinned">Fissati</string>
+    <string name="history_today">Oggi</string>
+    <string name="history_yesterday">Ieri</string>
+    <string name="history_created_tag">Creato</string>
+    <string name="history_cd_pin">Fissa</string>
+    <string name="history_cd_unpin">Non fissare più</string>
+    <string name="history_cd_pinned">Fissato</string>
+    <string name="history_cd_delete">Elimina</string>
+    <string name="history_cd_more">Altre opzioni</string>
+    <string name="history_empty_title">Ancora nessuna cronologia</string>
+    <string name="history_empty_body">I codici che scansioni o crei compariranno qui.</string>
+    <string name="history_no_results">Nessun risultato per “%1$s”</string>
+    <string name="history_menu_clear_all">Cancella tutto</string>
+    <string name="history_clear_title">Cancellare tutta la cronologia?</string>
+    <string name="history_clear_body">Verranno eliminati definitivamente tutti i codici salvati, anche quelli fissati. L’operazione non si può annullare.</string>
+    <string name="history_clear_confirm">Cancella tutto</string>
+    <string name="history_cancel">Annulla</string>
+    <string name="history_ok">OK</string>
+    <string name="history_deleted">Eliminato</string>
+    <string name="history_undo">Annulla</string>
+    <string name="history_cleared">Cronologia cancellata</string>
+    <string name="history_time_now">Adesso</string>
+    <plurals name="history_time_minutes">
+        <item quantity="one">%d min fa</item>
+        <item quantity="other">%d min fa</item>
+    </plurals>
+    <plurals name="history_time_hours">
+        <item quantity="one">%d ora fa</item>
+        <item quantity="other">%d ore fa</item>
+    </plurals>
+    <plurals name="history_time_days">
+        <item quantity="one">%d giorno fa</item>
+        <item quantity="other">%d giorni fa</item>
+    </plurals>
+
+    <!-- Blocco -->
+    <string name="history_locked_title">La cronologia è bloccata</string>
+    <string name="history_locked_body">Sblocca con impronta, volto o blocco schermo per vedere i codici salvati. Le nuove scansioni vengono comunque salvate mentre è bloccata.</string>
+    <string name="history_unlock">Sblocca</string>
+    <string name="history_unlock_prompt_title">Sblocca la cronologia</string>
+    <string name="history_unlock_prompt_subtitle">Conferma la tua identità per vedere i codici salvati</string>
+    <string name="history_unlock_failed">Impossibile sbloccare. Riprova.</string>
+    <string name="history_unlock_unavailable">Lo sblocco non è disponibile su questo dispositivo in questo momento. Controlla che sia impostato un blocco schermo.</string>
+
+    <!-- Dettaglio -->
+    <string name="history_detail_title">Codice salvato</string>
+    <string name="history_detail_not_found">Questo elemento non è più nella cronologia.</string>
+    <string name="history_detail_content">Contenuto</string>
+    <string name="history_detail_details">Dettagli</string>
+    <string name="history_detail_type">Tipo</string>
+    <string name="history_detail_source">Origine</string>
+    <string name="history_source_scanned">Scansionato</string>
+    <string name="history_source_created">Creato in Mira</string>
+    <string name="history_detail_first_seen">Visto la prima volta</string>
+    <string name="history_detail_last_seen">Visto l’ultima volta</string>
+    <string name="history_detail_times_seen">Volte visto</string>
+    <string name="history_detail_notes">Note</string>
+    <string name="history_detail_notes_hint">Aggiungi una nota</string>
+    <string name="history_detail_notes_save">Salva nota</string>
+    <string name="history_detail_notes_saved">Nota salvata</string>
+    <string name="history_detail_rename">Rinomina</string>
+    <string name="history_rename_title">Rinomina</string>
+    <string name="history_rename_hint">Nome</string>
+    <string name="history_rename_supporting">Lascia vuoto per usare il nome originale del codice.</string>
+    <string name="history_rename_save">Salva</string>
+    <string name="history_detail_show_qr">Mostra come QR</string>
+    <string name="history_detail_delete">Elimina</string>
+    <string name="history_delete_title">Eliminare questo codice?</string>
+    <string name="history_delete_body">Verrà rimosso dalla cronologia.</string>
+    <string name="history_copy_text">Copia testo</string>
+    <string name="history_password_hidden_hint">Tocca la password per mostrarla o nasconderla</string>
+
+    <!-- Backup: esporta / importa -->
+    <string name="history_transfer_title">Backup</string>
+    <string name="history_export">Esporta cronologia</string>
+    <string name="history_export_summary">Salvata in un file protetto da password</string>
+    <string name="history_export_plain">Esporta senza cifratura</string>
+    <string name="history_export_plain_summary">Non protetto. Contiene le password Wi-Fi</string>
+    <string name="history_import">Importa cronologia</string>
+    <string name="history_import_summary">Aggiungi codici da un file di backup di Mira</string>
+    <string name="history_export_dialog_title">Proteggi l’esportazione</string>
+    <string name="history_export_dialog_body">Scegli una password per il file di backup. Ti servirà per importarlo e non si può recuperare.</string>
+    <string name="history_password">Password</string>
+    <string name="history_password_confirm">Conferma password</string>
+    <string name="history_password_show">Mostra password</string>
+    <string name="history_password_hide">Nascondi password</string>
+    <string name="history_password_too_short">Usa almeno %1$d caratteri</string>
+    <string name="history_password_mismatch">Le password non coincidono</string>
+    <string name="history_strength_weak">Password debole</string>
+    <string name="history_strength_fair">Password discreta</string>
+    <string name="history_strength_strong">Password forte</string>
+    <string name="history_export_action">Esporta</string>
+    <string name="history_plain_title">Esportare senza cifratura?</string>
+    <string name="history_plain_body">Il file non sarà cifrato e contiene le password Wi-Fi. Chiunque lo ottenga può leggere tutta la tua cronologia. Conservalo in un posto sicuro ed eliminalo quando hai finito.</string>
+    <string name="history_plain_confirm">Esporta senza cifratura</string>
+    <string name="history_export_done">Cronologia esportata</string>
+    <string name="history_export_plain_done">Cronologia esportata senza cifratura. Conserva il file con cura</string>
+    <string name="history_export_failed">Impossibile scrivere il file</string>
+    <string name="history_import_password_title">Serve la password</string>
+    <string name="history_import_password_body">Questo backup è cifrato. Inserisci la password scelta durante l’esportazione.</string>
+    <string name="history_import_wrong_password">Password errata. Riprova.</string>
+    <string name="history_import_action">Importa</string>
+    <string name="history_import_result_title">Esito importazione</string>
+    <string name="history_import_success">%1$d aggiunti, %2$d uniti ai codici esistenti.</string>
+    <string name="history_import_corrupt">Questo file non è un backup valido di Mira oppure è danneggiato. Non è stato importato nulla.</string>
+    <string name="history_import_unreadable">Impossibile leggere il file</string>
+    <string name="history_working">Un momento…</string>
+</resources>

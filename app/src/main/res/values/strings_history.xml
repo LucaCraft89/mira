@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- List -->
+    <string name="history_title">History</string>
+    <string name="history_cd_back">Back</string>
+    <string name="history_search_hint">Search history</string>
+    <string name="history_search_clear">Clear search</string>
+    <string name="history_section_pinned">Pinned</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_created_tag">Created</string>
+    <string name="history_cd_pin">Pin</string>
+    <string name="history_cd_unpin">Unpin</string>
+    <string name="history_cd_pinned">Pinned</string>
+    <string name="history_cd_delete">Delete</string>
+    <string name="history_cd_more">More options</string>
+    <string name="history_empty_title">No history yet</string>
+    <string name="history_empty_body">Codes you scan or create will show up here.</string>
+    <string name="history_no_results">No results for “%1$s”</string>
+    <string name="history_menu_clear_all">Clear all</string>
+    <string name="history_clear_title">Clear all history?</string>
+    <string name="history_clear_body">This permanently deletes every saved code, including pinned ones. It can’t be undone.</string>
+    <string name="history_clear_confirm">Clear all</string>
+    <string name="history_cancel">Cancel</string>
+    <string name="history_ok">OK</string>
+    <string name="history_deleted">Deleted</string>
+    <string name="history_undo">Undo</string>
+    <string name="history_cleared">History cleared</string>
+    <string name="history_time_now">Just now</string>
+    <plurals name="history_time_minutes">
+        <item quantity="one">%d min ago</item>
+        <item quantity="other">%d min ago</item>
+    </plurals>
+    <plurals name="history_time_hours">
+        <item quantity="one">%d hour ago</item>
+        <item quantity="other">%d hours ago</item>
+    </plurals>
+    <plurals name="history_time_days">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+
+    <!-- Lock -->
+    <string name="history_locked_title">History is locked</string>
+    <string name="history_locked_body">Unlock with your fingerprint, face or screen lock to see your saved codes. New scans are still saved while it is locked.</string>
+    <string name="history_unlock">Unlock</string>
+    <string name="history_unlock_prompt_title">Unlock history</string>
+    <string name="history_unlock_prompt_subtitle">Confirm it’s you to see your saved codes</string>
+    <string name="history_unlock_failed">Couldn’t unlock. Try again.</string>
+    <string name="history_unlock_unavailable">Unlocking isn’t available on this device right now. Check that a screen lock is set up.</string>
+
+    <!-- Detail -->
+    <string name="history_detail_title">Saved code</string>
+    <string name="history_detail_not_found">This item is no longer in your history.</string>
+    <string name="history_detail_content">Content</string>
+    <string name="history_detail_details">Details</string>
+    <string name="history_detail_type">Type</string>
+    <string name="history_detail_source">Source</string>
+    <string name="history_source_scanned">Scanned</string>
+    <string name="history_source_created">Created in Mira</string>
+    <string name="history_detail_first_seen">First seen</string>
+    <string name="history_detail_last_seen">Last seen</string>
+    <string name="history_detail_times_seen">Times seen</string>
+    <string name="history_detail_notes">Notes</string>
+    <string name="history_detail_notes_hint">Add a note</string>
+    <string name="history_detail_notes_save">Save note</string>
+    <string name="history_detail_notes_saved">Note saved</string>
+    <string name="history_detail_rename">Rename</string>
+    <string name="history_rename_title">Rename</string>
+    <string name="history_rename_hint">Name</string>
+    <string name="history_rename_supporting">Leave empty to use the code’s own name.</string>
+    <string name="history_rename_save">Save</string>
+    <string name="history_detail_show_qr">Show as QR</string>
+    <string name="history_detail_delete">Delete</string>
+    <string name="history_delete_title">Delete this code?</string>
+    <string name="history_delete_body">It will be removed from your history.</string>
+    <string name="history_copy_text">Copy text</string>
+    <string name="history_password_hidden_hint">Tap the password to show or hide it</string>
+
+    <!-- Backup: export / import -->
+    <string name="history_transfer_title">Backup</string>
+    <string name="history_export">Export history</string>
+    <string name="history_export_summary">Saved to a file, protected by a password</string>
+    <string name="history_export_plain">Export without encryption</string>
+    <string name="history_export_plain_summary">Not protected. Contains Wi-Fi passwords</string>
+    <string name="history_import">Import history</string>
+    <string name="history_import_summary">Add codes from a Mira backup file</string>
+    <string name="history_export_dialog_title">Protect the export</string>
+    <string name="history_export_dialog_body">Choose a password for the backup file. You will need it to import the file, and it can’t be recovered.</string>
+    <string name="history_password">Password</string>
+    <string name="history_password_confirm">Confirm password</string>
+    <string name="history_password_show">Show password</string>
+    <string name="history_password_hide">Hide password</string>
+    <string name="history_password_too_short">Use at least %1$d characters</string>
+    <string name="history_password_mismatch">The passwords don’t match</string>
+    <string name="history_strength_weak">Weak password</string>
+    <string name="history_strength_fair">Fair password</string>
+    <string name="history_strength_strong">Strong password</string>
+    <string name="history_export_action">Export</string>
+    <string name="history_plain_title">Export without encryption?</string>
+    <string name="history_plain_body">The file will be unencrypted and contains Wi-Fi passwords. Anyone who gets it can read your whole history. Keep it somewhere safe and delete it when you are done.</string>
+    <string name="history_plain_confirm">Export unencrypted</string>
+    <string name="history_export_done">History exported</string>
+    <string name="history_export_plain_done">Unencrypted history exported. Keep the file safe</string>
+    <string name="history_export_failed">Couldn’t write the file</string>
+    <string name="history_import_password_title">Password needed</string>
+    <string name="history_import_password_body">This backup is encrypted. Enter the password you chose when exporting it.</string>
+    <string name="history_import_wrong_password">Wrong password. Try again.</string>
+    <string name="history_import_action">Import</string>
+    <string name="history_import_result_title">Import result</string>
+    <string name="history_import_success">%1$d added, %2$d merged with existing codes.</string>
+    <string name="history_import_corrupt">This file isn’t a valid Mira backup, or it is damaged. Nothing was imported.</string>
+    <string name="history_import_unreadable">Couldn’t read that file</string>
+    <string name="history_working">Working…</string>
+</resources>
