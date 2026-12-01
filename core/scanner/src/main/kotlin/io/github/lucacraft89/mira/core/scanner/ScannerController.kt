@@ -3,6 +3,9 @@ package io.github.lucacraft89.mira.core.scanner
 import android.graphics.Bitmap
 import androidx.camera.core.SurfaceRequest
 import androidx.lifecycle.LifecycleOwner
+import io.github.lucacraft89.mira.core.scanner.debug.DebugQuads
+import io.github.lucacraft89.mira.core.scanner.debug.DebugStats
+import io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning
 import io.github.lucacraft89.mira.core.scanner.tracker.Point
 import io.github.lucacraft89.mira.core.scanner.tracker.TrackerState
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +35,16 @@ data class DecodedCode(val text: String, val format: String, val corners: List<P
 interface ScannerController {
     val trackerState: StateFlow<TrackerState>
     val cameraState: StateFlow<CameraUiState>
+
+    /** Live-tunable pipeline knobs (also drives the debug overlay). */
+    val tuning: StateFlow<TrackingTuning>
+    fun setTuning(tuning: TrackingTuning)
+
+    /** Stats snapshots, published ~4x/s while `tuning.debugEnabled`. */
+    val debugStats: StateFlow<DebugStats>
+
+    /** Raw vs dead-reckoned quads, updated per frame while `tuning.debugEnabled`. */
+    val debugQuads: StateFlow<DebugQuads>
 
     /** Feed this to `CameraXViewfinder`. Null until the camera is bound. */
     val surfaceRequest: StateFlow<SurfaceRequest?>

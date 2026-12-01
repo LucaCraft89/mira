@@ -63,6 +63,11 @@ class FakeScannerController(initial: TrackerState = TrackerState()) : ScannerCon
         _tracker.update { s -> s.copy(events = s.events.filter { it.id > upToId }) }
     }
 
+    override val tuning = kotlinx.coroutines.flow.MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning())
+    override fun setTuning(tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning) { this.tuning.value = tuning }
+    override val debugStats = kotlinx.coroutines.flow.MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.DebugStats())
+    override val debugQuads = kotlinx.coroutines.flow.MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.DebugQuads())
+
     var paused = false
         private set
 

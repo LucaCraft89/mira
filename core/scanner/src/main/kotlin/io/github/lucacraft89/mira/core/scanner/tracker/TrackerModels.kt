@@ -68,4 +68,6 @@ data class TrackerState(
     val overlays: List<OverlayItem> = emptyList(),
     val docked: DockedCode? = null,
     val events: List<ScanEvent> = emptyList(),
+    /** Camera velocity when the overlay corners were valid; lets the UI extrapolate to display time. */
+    val motion: io.github.lucacraft89.mira.core.scanner.debug.MotionHint = io.github.lucacraft89.mira.core.scanner.debug.MotionHint.NONE,
 )

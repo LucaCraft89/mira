@@ -80,6 +80,19 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private val _cameraState = MutableStateFlow(CameraUiState())
     override val cameraState: StateFlow<CameraUiState> = _cameraState.asStateFlow()
 
+    private val _tuning = MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning())
+    override val tuning: StateFlow<io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning> = _tuning.asStateFlow()
+    private val _debugStats = MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.DebugStats())
+    override val debugStats: StateFlow<io.github.lucacraft89.mira.core.scanner.debug.DebugStats> = _debugStats.asStateFlow()
+    private val _debugQuads = MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.DebugQuads())
+    override val debugQuads: StateFlow<io.github.lucacraft89.mira.core.scanner.debug.DebugQuads> = _debugQuads.asStateFlow()
+
+    override fun setTuning(tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning) {
+        val old = _tuning.value
+        _tuning.value = tuning
+        if (old.analysisHeight != tuning.analysisHeight) bindIfReady()
+    }
+
     private val _surfaceRequest = MutableStateFlow<SurfaceRequest?>(null)
     override val surfaceRequest: StateFlow<SurfaceRequest?> = _surfaceRequest.asStateFlow()
 

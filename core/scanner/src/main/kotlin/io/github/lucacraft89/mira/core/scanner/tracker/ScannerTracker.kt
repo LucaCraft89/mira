@@ -80,15 +80,20 @@ class ScannerTracker(
      * and it never raises events. Unknown ids are ignored.
      */
     @Synchronized
-    fun onMotion(corners: Map<String, List<Point>>): TrackerState {
-        var changed = false
+    fun onMotion(
+        corners: Map<String, List<Point>>,
+        hint: io.github.lucacraft89.mira.core.scanner.debug.MotionHint = current.motion,
+    ): TrackerState {
+        var changed = hint != current.motion
         for ((id, c) in corners) {
             val t = tracks[id] ?: continue
             if (c.size != 4) continue
             t.detection = t.detection.copy(corners = c)
             changed = true
         }
-        return if (changed) publish(clock.nowMs(), emptyList()) else current
+        if (!changed) return current
+        current = current.copy(motion = hint)
+        return publish(clock.nowMs(), emptyList())
     }
 
     /** Re-evaluate time-based transitions without a new frame. */
