@@ -74,6 +74,7 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
                 it[SMOOTHER_OMEGA] = clamped.smootherOmega
                 it[ANALYSIS_HEIGHT] = clamped.analysisHeight
                 it[INERTIAL] = clamped.inertial
+                it[FRAME_OVERLAY] = clamped.frameOverlay
                 it[DISPLAY_LATENCY_MS] = clamped.displayLatencyMs
                 it[TARGET_FPS] = clamped.targetFps
             }
@@ -91,6 +92,7 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
                 smootherOmega = p[SMOOTHER_OMEGA] ?: d.smootherOmega,
                 analysisHeight = p[ANALYSIS_HEIGHT] ?: d.analysisHeight,
                 inertial = p[INERTIAL] ?: d.inertial,
+                frameOverlay = p[FRAME_OVERLAY] ?: d.frameOverlay,
                 displayLatencyMs = p[DISPLAY_LATENCY_MS] ?: d.displayLatencyMs,
                 targetFps = p[TARGET_FPS] ?: d.targetFps,
             ),
@@ -114,6 +116,7 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
         val SMOOTHER_OMEGA = floatPreferencesKey("tuning_smoother_omega")
         val ANALYSIS_HEIGHT = intPreferencesKey("tuning_analysis_height")
         val INERTIAL = booleanPreferencesKey("tuning_inertial")
+        val FRAME_OVERLAY = booleanPreferencesKey("tuning_frame_overlay")
         val DISPLAY_LATENCY_MS = intPreferencesKey("tuning_display_latency_ms")
         val TARGET_FPS = intPreferencesKey("tuning_target_fps")
         val CUSTOM_TAB = booleanPreferencesKey("open_links_custom_tab")

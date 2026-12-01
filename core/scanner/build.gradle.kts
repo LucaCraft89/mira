@@ -17,6 +17,7 @@ dependencies {
     api(libs.androidx.lifecycle.runtime)
     api(project(":core:parser"))
     implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.effects)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.zxing.cpp.android)
     implementation(libs.kotlinx.coroutines.android)

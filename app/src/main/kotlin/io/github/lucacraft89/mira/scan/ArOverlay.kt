@@ -74,6 +74,8 @@ fun ArOverlay(
     /** Gyro-based prediction (when the controller trusts it) to the displayed frame's time. */
     inertial: Boolean = false,
     displayLatencyMs: Int = 60,
+    /** False when the outline is drawn inside the camera frame instead (labels and the crosshair stay here). */
+    drawOutline: Boolean = true,
 ) {
     val holder = remember { LastOverlays(emptyList()) }
     if (overlays.isNotEmpty()) holder.items = overlays
@@ -93,7 +95,7 @@ fun ArOverlay(
             locked = overlays.any { it.isDocked && pointInQuad(it.corners, boxSize.width / 2f, boxSize.height / 2f) },
         )
         for (item in shown) {
-            key(item.id) { ArCode(item, visible = !lost, onLabelTapped, topInsetPx, motion, prediction, leadMs, smootherOmega, inertial, displayLatencyMs) }
+            key(item.id) { ArCode(item, visible = !lost, onLabelTapped, topInsetPx, motion, prediction, leadMs, smootherOmega, inertial, displayLatencyMs, drawOutline) }
         }
     }
 }
@@ -110,6 +112,7 @@ private fun ArCode(
     omega: Float,
     inertial: Boolean,
     displayLatencyMs: Int,
+    drawOutline: Boolean,
 ) {
     val target by rememberUpdatedState(item.corners)
     val motionNow by rememberUpdatedState(motion)
@@ -155,7 +158,7 @@ private fun ArCode(
     val strokePx = with(density) { stroke.toPx() }
     val radiusPx = with(density) { 14.dp.toPx() }
 
-    Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }) {
+    if (drawOutline) Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }) {
         val path = roundedPolygonPath(corners, radiusPx)
         if (item.isDocked) {
             drawPath(path, outline.copy(alpha = 0.14f), style = Fill)

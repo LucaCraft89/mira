@@ -127,6 +127,9 @@ fun DebugOverlay(
                     SmallChip("Inertial (gyro)", tuning.inertial) {
                         onTuning(tuning.copy(inertial = !tuning.inertial))
                     }
+                    SmallChip("In-frame outline", tuning.frameOverlay) {
+                        onTuning(tuning.copy(frameOverlay = !tuning.frameOverlay))
+                    }
                 }
                 Stepper("Display latency ms", "${tuning.displayLatencyMs}",
                     onMinus = {

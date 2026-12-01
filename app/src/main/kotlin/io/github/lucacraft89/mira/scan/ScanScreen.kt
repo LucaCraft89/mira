@@ -1,6 +1,8 @@
 package io.github.lucacraft89.mira.scan
 
 import android.Manifest
+import androidx.compose.ui.graphics.toArgb
+import io.github.lucacraft89.mira.core.scanner.OverlayStyle
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import io.github.lucacraft89.mira.scan.debug.DeviceInfo
@@ -165,6 +167,13 @@ fun ScanScreen(
         if (granted) controller?.start(lifecycleOwner)
     }
 
+    // Theme colours for the outlines that are drawn inside the camera frame.
+    val dockedColor = MaterialTheme.colorScheme.primary.toArgb()
+    val density = LocalDensity.current.density
+    LaunchedEffect(controller, dockedColor, density) {
+        controller?.setOverlayStyle(OverlayStyle(dockedColor = dockedColor, otherColor = 0xD9FFFFFF.toInt(), density = density))
+    }
+
     // Back leaves a picked image and returns to the camera instead of leaving the screen.
     androidx.activity.compose.BackHandler(enabled = state.galleryImage != null) { viewModel.closeGallery() }
 
@@ -281,6 +290,8 @@ fun ScanScreenContent(
                     smootherOmega = state.tuning.smootherOmega,
                     inertial = state.tuning.inertial,
                     displayLatencyMs = state.tuning.displayLatencyMs,
+                    // Outlines live inside the camera frame when that is on; in debug mode both show (green = in-frame).
+                    drawOutline = !state.tuning.frameOverlay || state.tuning.debugEnabled,
                 )
                 if (state.tuning.debugEnabled) DebugQuadsLayer(debugQuads)
             }

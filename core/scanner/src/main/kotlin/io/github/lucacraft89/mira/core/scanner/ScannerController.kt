@@ -36,6 +36,9 @@ interface ScannerController {
     val trackerState: StateFlow<TrackerState>
     val cameraState: StateFlow<CameraUiState>
 
+    /** Colours/density for outlines drawn into the camera frame. */
+    fun setOverlayStyle(style: OverlayStyle)
+
     /** Live-tunable pipeline knobs (also drives the debug overlay). */
     val tuning: StateFlow<TrackingTuning>
     fun setTuning(tuning: TrackingTuning)

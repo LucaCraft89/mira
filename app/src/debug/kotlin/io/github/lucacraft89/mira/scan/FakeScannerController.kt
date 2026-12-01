@@ -68,6 +68,8 @@ class FakeScannerController(initial: TrackerState = TrackerState()) : ScannerCon
     override val debugStats = kotlinx.coroutines.flow.MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.DebugStats())
     override val debugQuads = kotlinx.coroutines.flow.MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.DebugQuads())
 
+    override fun setOverlayStyle(style: io.github.lucacraft89.mira.core.scanner.OverlayStyle) = Unit
+
     var paused = false
         private set
 

@@ -49,6 +49,7 @@ object DebugReport {
         kv("smoother omega", f1(tuning.smootherOmega))
         kv("analysis height", "${tuning.analysisHeight} px")
         kv("inertial", tuning.inertial.toString())
+        kv("in-frame outline", tuning.frameOverlay.toString())
         kv("display latency", "${tuning.displayLatencyMs} ms")
         kv("target fps", tuning.targetFps.toString())
         line("[pipeline]")

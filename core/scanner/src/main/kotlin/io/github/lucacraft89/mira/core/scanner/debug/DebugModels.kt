@@ -23,6 +23,8 @@ data class TrackingTuning(
     val inertial: Boolean = true,
     /** How old the *displayed* preview frame is, ms. Outlines are moved to where the scene is at `now - this`. */
     val displayLatencyMs: Int = 60,
+    /** Draw the outlines *inside* the preview frame (CameraX OverlayEffect) so they are exactly in sync with the image. */
+    val frameOverlay: Boolean = true,
     /** Camera frame rate target; 60 halves the camera pipeline delay where the device supports it. Rebinds. */
     val targetFps: Int = 30,
 ) {

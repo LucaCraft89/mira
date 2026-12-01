@@ -10,6 +10,9 @@ import android.util.Size
 import android.view.Display
 import android.view.Surface
 import androidx.camera.core.Camera
+import android.os.Handler
+import android.os.HandlerThread
+import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.DisplayOrientedMeteringPointFactory
 import androidx.camera.core.FocusMeteringAction
@@ -22,6 +25,8 @@ import androidx.camera.core.ViewPort
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.effects.Frame as PreviewFrame
+import androidx.camera.effects.OverlayEffect
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
@@ -33,6 +38,10 @@ import io.github.lucacraft89.mira.core.scanner.debug.QuadPredictor
 import io.github.lucacraft89.mira.core.scanner.decode.DecodePass
 import io.github.lucacraft89.mira.core.scanner.decode.FpsRanges
 import io.github.lucacraft89.mira.core.scanner.inertial.AxisMapping
+import io.github.lucacraft89.mira.core.scanner.overlay.Affine
+import io.github.lucacraft89.mira.core.scanner.overlay.FrameOutline
+import io.github.lucacraft89.mira.core.scanner.overlay.FrameOutlineRenderer
+import io.github.lucacraft89.mira.core.scanner.overlay.UprightGeometry
 import io.github.lucacraft89.mira.core.scanner.inertial.CameraIntrinsics
 import io.github.lucacraft89.mira.core.scanner.inertial.GyroBuffer
 import io.github.lucacraft89.mira.core.scanner.inertial.LagSearchCalibrator
@@ -107,7 +116,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     override fun setTuning(tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning) {
         val old = _tuning.value
         _tuning.value = tuning
-        if (old.analysisHeight != tuning.analysisHeight || old.targetFps != tuning.targetFps) bindIfReady()
+        if (old.analysisHeight != tuning.analysisHeight || old.targetFps != tuning.targetFps || old.frameOverlay != tuning.frameOverlay) bindIfReady()
     }
 
     private val _surfaceRequest = MutableStateFlow<SurfaceRequest?>(null)
@@ -173,6 +182,8 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         unbind()
         scope.cancel()
         runCatching { gyro.stop() }
+        runCatching { overlayEffect?.close() }
+        overlayThread?.quitSafely()
         decodeExecutor.shutdown()
         analysisExecutor.shutdown()
         analysisExecutor.awaitTermination(500, TimeUnit.MILLISECONDS)
@@ -249,17 +260,30 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         val viewPort = ViewPort.Builder(Rational(viewWidth, viewHeight), rotation)
             .setScaleType(ViewPort.FILL_CENTER)
             .build()
-        val group = UseCaseGroup.Builder().setViewPort(viewPort).addUseCase(preview).addUseCase(analysis).build()
+        val groupBuilder = UseCaseGroup.Builder().setViewPort(viewPort).addUseCase(preview).addUseCase(analysis)
+        val effect = if (tuningNow.frameOverlay) runCatching { createOverlayEffect() }.getOrNull() else null
+        if (effect != null) groupBuilder.addEffect(effect)
+        val group = groupBuilder.build()
 
         try {
             detachObservers()
             provider.unbindAll()
+            runCatching { overlayEffect?.close() }
+            overlayEffect = effect
             val cam = provider.bindToLifecycle(owner, selector, group)
             camera = cam
             lens = CameraIntrinsics.lensFacts(cam.cameraInfo)
             calibrator.reset()
             attachObservers(cam, owner, provider)
         } catch (e: Exception) {
+            if (effect != null) {
+                // The frame effect did not bind on this device: fall back to Compose outlines and try again once.
+                runCatching { effect.close() }
+                overlayEffect = null
+                _tuning.value = _tuning.value.copy(frameOverlay = false)
+                bindIfReady()
+                return
+            }
             if (fpsRange != null) {
                 // The requested frame rate did not work with this stream combination: fall back to the default once.
                 _tuning.value = _tuning.value.copy(targetFps = 30)
@@ -346,6 +370,75 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     @Volatile private var lastUprightW = 0
     @Volatile private var displayRotation = 0
     @Volatile private var fpsRangeText = "-"
+    // ---- frame-synchronised outlines (CameraX OverlayEffect) ----
+    /** Geometry of the newest analysis frame: lets quads (viewfinder px) be re-expressed in any preview frame's buffer. */
+    private class FrameGeom(
+        val captureNs: Long,
+        val viewPerUpright: Float,
+        val uprightToAnalysisBuffer: Affine,
+        val analysisSensorToBuffer: Affine,
+        val realtimeClock: Boolean,
+    )
+
+    @Volatile private var frameGeom: FrameGeom? = null
+    @Volatile private var overlayStyle = OverlayStyle()
+    private var overlayThread: HandlerThread? = null
+    private var overlayEffect: OverlayEffect? = null
+    private val outlineRenderer = FrameOutlineRenderer()
+
+    override fun setOverlayStyle(style: OverlayStyle) {
+        overlayStyle = style
+    }
+
+    private fun createOverlayEffect(): OverlayEffect {
+        val thread = overlayThread ?: HandlerThread("mira-overlay").also { it.start(); overlayThread = it }
+        return OverlayEffect(CameraEffect.PREVIEW, 0, Handler(thread.looper)) {
+            // The effect failed at runtime: fall back to the Compose outlines.
+            _tuning.value = _tuning.value.copy(frameOverlay = false)
+        }.also { effect -> effect.setOnDrawListener { frame -> drawOutlines(frame) } }
+    }
+
+    /** Called on the overlay thread for every preview frame, just before it is displayed. */
+    private fun drawOutlines(frame: PreviewFrame): Boolean {
+        val canvas = frame.overlayCanvas
+        outlineRenderer.clear(canvas)
+        val tuning = _tuning.value
+        if (!tuning.frameOverlay) return true
+        val geom = frameGeom ?: return true
+        val state = tracker.state
+        if (state.overlays.isEmpty()) return true
+        val vw = viewWidth
+        if (vw <= 0) return true
+
+        val values = FloatArray(9)
+        frame.sensorToBufferTransform.getValues(values)
+        val toBuffer = UprightGeometry.viewToPreviewBuffer(
+            geom.viewPerUpright, geom.uprightToAnalysisBuffer, geom.analysisSensorToBuffer, Affine.fromMatrixValues(values),
+        ) ?: return true
+
+        // The quads are valid at the analysis frame's capture time; this preview frame was captured at its own time.
+        // Bridge the (small) gap with the gyro when trusted, else with the measured camera velocity.
+        val frameNs = frame.timestampNanos
+        val gapMs = (frameNs - geom.captureNs) / 1_000_000f
+        val outlines = state.overlays.map { item ->
+            val moved = if (geom.realtimeClock && tuning.inertial) predictInertialNs(item.corners, geom.captureNs, frameNs) else null
+            val aimed = moved ?: item.corners.let { c ->
+                val hint = state.motion
+                val dx = hint.vx * gapMs / 1000f
+                val dy = hint.vy * gapMs / 1000f
+                if (tuning.prediction && geom.realtimeClock && kotlin.math.abs(gapMs) < 250f) c.map { Point(it.x + dx, it.y + dy) } else c
+            }
+            FrameOutline(aimed.map(toBuffer::map), item.isDocked)
+        }
+
+        val crop = frame.cropRect
+        val uprightW = if (Math.floorMod(frame.rotationDegrees, 180) == 90) crop.height() else crop.width()
+        val bufferPerScreenPx = uprightW.toFloat() / vw
+        // With the debug overlay on, in-frame outlines are green so they can be told apart from the Compose ones.
+        outlineRenderer.draw(canvas, outlines, overlayStyle, bufferPerScreenPx, if (tuning.debugEnabled) 0xFF00E676.toInt() else null)
+        return true
+    }
+
     private val quadPredictor = QuadPredictor { corners, fromMs, toMs -> predictInertial(corners, fromMs, toMs) }
 
     private fun intrinsics(): Intrinsics? {
@@ -358,11 +451,14 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     }
 
     /** Moves [corners] from the scene as of [fromMs] to the scene as of [toMs] using the gyro; null when not trusted. */
-    private fun predictInertial(corners: List<Point>, fromMs: Long, toMs: Long): List<Point>? {
+    private fun predictInertial(corners: List<Point>, fromMs: Long, toMs: Long): List<Point>? =
+        predictInertialNs(corners, fromMs * 1_000_000L, toMs * 1_000_000L)
+
+    private fun predictInertialNs(corners: List<Point>, fromNs: Long, toNs: Long): List<Point>? {
         if (!_tuning.value.inertial || useFront || calibrator.state != InertialState.Active) return null
         // Read the gyro at the learned offset from the camera clock (see LagSearchCalibrator).
         val lagNs = calibrator.bestOffsetMs * 1_000_000L
-        val theta = gyroBuffer.integrate(fromMs * 1_000_000L + lagNs, toMs * 1_000_000L + lagNs) ?: return null
+        val theta = gyroBuffer.integrate(fromNs + lagNs, toNs + lagNs) ?: return null
         val intr = intrinsics() ?: return null
         val cam = AxisMapping.deviceToCamera(theta, displayRotation)
         return InertialModel.rotateScene(corners, cam, intr, calibrator.gains)
@@ -429,6 +525,17 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
 
             val (rw, rh) = PositionMapper.rotatedSize(crop.width(), crop.height(), rotation)
             lastUprightW = rw
+            if (tuning.frameOverlay) {
+                val sv = FloatArray(9)
+                image.imageInfo.sensorToBufferTransformMatrix.getValues(sv)
+                frameGeom = FrameGeom(
+                    captureNs = tsNs,
+                    viewPerUpright = vw / rw,
+                    uprightToAnalysisBuffer = UprightGeometry.uprightToBuffer(rotation, crop.width(), crop.height(), crop.left, crop.top),
+                    analysisSensorToBuffer = Affine.fromMatrixValues(sv),
+                    realtimeClock = realtimeClock,
+                )
+            }
             lastAnalysisSize = "${image.width}x${image.height}"
             lastCropText = "crop ${crop.width()}x${crop.height()}+${crop.left}+${crop.top}  rot $rotation"
 
