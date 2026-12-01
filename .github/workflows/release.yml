@@ -1,10 +1,19 @@
 name: Release
 
-# Publishes a signed APK to GitHub Releases when a version tag is pushed (e.g. `git tag v0.1.0 && git push origin v0.1.0`).
+# Publishes a signed APK to GitHub Releases. Two ways to start it:
+#  * push a version tag:   git tag -a v0.1.0 -m "Mira 0.1.0" && git push origin v0.1.0
+#  * Actions tab -> Release -> Run workflow, choose the branch and type the version (creates the tag v<version> on
+#    that branch's current commit).
 # Obtainium and IzzyOnDroid both read these releases. The workflow refuses to publish anything unsigned.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 0.1.0 (creates tag v<version> on the selected commit)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -32,11 +41,21 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Version from tag
+      - name: Version
         id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          tag="${GITHUB_REF_NAME}"
-          echo "name=${tag#v}" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            ver="${INPUT_VERSION#v}"
+          else
+            ver="${GITHUB_REF_NAME#v}"
+          fi
+          if ! printf '%s' "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::'$ver' is not a version like 1.2.3 or 1.2.3-rc1"; exit 1
+          fi
+          echo "name=$ver" >> "$GITHUB_OUTPUT"
+          echo "tag=v$ver" >> "$GITHUB_OUTPUT"
 
       - name: Decode keystore
         env:
@@ -89,7 +108,9 @@ jobs:
         run: |
           flags=""
           case "${{ steps.version.outputs.name }}" in *-*) flags="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --title "Mira ${{ steps.version.outputs.name }}" --notes-file notes.md $flags
+          # Started by hand: create the tag on the commit that was built. Started by a tag push: it already exists.
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then flags="$flags --target $GITHUB_SHA"; fi
+          gh release create "${{ steps.version.outputs.tag }}" dist/* --title "Mira ${{ steps.version.outputs.name }}" --notes-file notes.md $flags
 
       - name: Remove keystore
         if: always()

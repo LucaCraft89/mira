@@ -59,6 +59,8 @@ Manual alternative: create a PKCS12 keystore with `keytool -genkeypair -keystore
    git push origin v0.1.0
    ```
    Tags containing a hyphen (`v0.2.0-rc1`) are published as pre-releases.
+   Or, without a terminal: GitHub → Actions → **Release** → *Run workflow*, pick the branch, enter the version
+   (e.g. `0.1.0`). The workflow creates the tag `v0.1.0` on that branch's current commit.
 3. The workflow runs tests and lint, builds with R8, signs, verifies the signature and the absence of the
    `INTERNET` permission, then attaches `mira-<version>.apk` and `SHA256SUMS.txt` to the GitHub release.
 
