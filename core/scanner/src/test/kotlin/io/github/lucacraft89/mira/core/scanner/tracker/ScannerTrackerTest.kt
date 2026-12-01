@@ -277,4 +277,48 @@ class ScannerTrackerTest {
         val s = at(33, det("A", 700f, 500f), det("B", 500f, 500f))
         assertEquals("A", s.docked?.text)
     }
+
+    private val quad = listOf(Point(495f, 495f), Point(505f, 495f), Point(505f, 505f), Point(495f, 505f))
+
+    @Test fun trustedMotionKeepsAnOutlineAliveWhileDecodesFail() {
+        at(0, det("A", 500f, 500f))
+        // A fast swing: no decodes, but vision/gyro keep tracking every 33 ms.
+        for (t in 33..900 step 33) {
+            clock.now = t.toLong()
+            tracker.onMotion(mapOf("A" to quad), trusted = true)
+        }
+        clock.now = 930
+        assertEquals(listOf("A"), tracker.onTick().overlays.map { it.id }) // 930 ms > 300 ms lost timeout, still shown
+        assertEquals("A", tracker.state.docked?.text)
+    }
+
+    @Test fun coastingEndsAtTheCoastLimitEvenWithTrustedMotion() {
+        at(0, det("A", 500f, 500f))
+        for (t in 33..1500 step 33) {
+            clock.now = t.toLong()
+            tracker.onMotion(mapOf("A" to quad), trusted = true)
+        }
+        clock.now = 1520
+        assertTrue(tracker.onTick().overlays.isEmpty())
+        assertEquals("A", tracker.state.docked?.text) // the dock stays, as for any Lost
+        assertEquals(OverlayPhase.Lost, tracker.state.phase)
+    }
+
+    @Test fun untrustedMotionDoesNotKeepOutlinesAlive() {
+        at(0, det("A", 500f, 500f))
+        for (t in 33..300 step 33) {
+            clock.now = t.toLong()
+            tracker.onMotion(mapOf("A" to quad), trusted = false)
+        }
+        clock.now = 330
+        assertTrue(tracker.onTick().overlays.isEmpty())
+    }
+
+    @Test fun coastingStopsOnceTrustedMotionStops() {
+        at(0, det("A", 500f, 500f))
+        clock.now = 100
+        tracker.onMotion(mapOf("A" to quad), trusted = true)
+        clock.now = 400 // 300 ms after the last trusted update and the last decode
+        assertTrue(tracker.onTick().overlays.isEmpty())
+    }
 }

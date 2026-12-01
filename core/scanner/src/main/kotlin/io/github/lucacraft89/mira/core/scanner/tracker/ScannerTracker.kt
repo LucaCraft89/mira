@@ -18,7 +18,10 @@ class ScannerTracker(
     private var nextEventId = 1L
 
     /** One entry per code on screen; each expires on its own [TrackerConfig.lostTimeoutMs] after it was last decoded. */
-    private class Track(var detection: Detection, var lastSeenMs: Long)
+    private class Track(var detection: Detection, var lastSeenMs: Long) {
+        /** Last time trusted motion (vision or gyro) moved this track. */
+        var lastMotionMs: Long = Long.MIN_VALUE / 2
+    }
 
     private val tracks = LinkedHashMap<String, Track>()
     private val visible: List<Detection> get() = tracks.values.map { it.detection }
@@ -83,12 +86,16 @@ class ScannerTracker(
     fun onMotion(
         corners: Map<String, List<Point>>,
         hint: io.github.lucacraft89.mira.core.scanner.debug.MotionHint = current.motion,
+        /** True when the motion estimate is reliable: the outline may then outlive missing decodes (coasting). */
+        trusted: Boolean = false,
     ): TrackerState {
         var changed = hint != current.motion
+        val now = clock.nowMs()
         for ((id, c) in corners) {
             val t = tracks[id] ?: continue
             if (c.size != 4) continue
             t.detection = t.detection.copy(corners = c)
+            if (trusted) t.lastMotionMs = now
             changed = true
         }
         if (!changed) return current
@@ -133,7 +140,10 @@ class ScannerTracker(
     }
 
     private fun expireVisible(now: Long) {
-        tracks.values.removeAll { now - it.lastSeenMs >= config.lostTimeoutMs }
+        tracks.values.removeAll {
+            val coasting = now - it.lastMotionMs <= COAST_FRESH_MS
+            now - it.lastSeenMs >= (if (coasting) config.coastMs else config.lostTimeoutMs)
+        }
         if (tracks.isEmpty()) pinnedText = null
     }
 
@@ -200,5 +210,10 @@ class ScannerTracker(
             j = i
         }
         return inside
+    }
+
+    private companion object {
+        /** Motion counts as 'current' this long after the last trusted update. */
+        const val COAST_FRESH_MS = 150L
     }
 }

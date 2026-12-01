@@ -79,6 +79,26 @@ object InertialModel {
         return out
     }
 
+    /**
+     * The whole-image similarity (in the intrinsics' pixel space) that a camera rotation produces: shift of the
+     * centre plus in-plane rotation about it. Used when vision cannot measure the motion. [camera] must already
+     * include any learned gains.
+     */
+    fun similarityFor(camera: DoubleArray, intrinsics: Intrinsics): io.github.lucacraft89.mira.core.scanner.motion.Similarity? {
+        val c = Point(intrinsics.cx, intrinsics.cy)
+        val moved = rotateScene(listOf(c), camera, intrinsics)?.first() ?: return null
+        val phi = -camera[2]
+        val a = cos(phi).toFloat()
+        val b = sin(phi).toFloat()
+        val shiftX = moved.x - c.x
+        val shiftY = moved.y - c.y
+        return io.github.lucacraft89.mira.core.scanner.motion.Similarity(
+            a, b,
+            c.x + shiftX - (a * c.x - b * c.y),
+            c.y + shiftY - (b * c.x + a * c.y),
+        )
+    }
+
     /** Image-centre shift (px) and in-plane scene rotation (rad) predicted for a camera rotation, with unit gains. */
     fun centreMotion(camera: DoubleArray, intrinsics: Intrinsics): Triple<Float, Float, Float> {
         val c = Point(intrinsics.cx, intrinsics.cy)

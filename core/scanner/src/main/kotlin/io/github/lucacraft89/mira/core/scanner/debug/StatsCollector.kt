@@ -8,6 +8,7 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
     private class Analysis(
         val atMs: Long, val totalMs: Float, val downsampleMs: Float, val motionMs: Float,
         val motionOk: Boolean, val inliers: Int, val confidence: Float, val frameAgeMs: Float?,
+        val gyroFallback: Boolean,
     )
 
     private class Decode(val atMs: Long, val decodeMs: Float, val latencyMs: Float?)
@@ -26,8 +27,9 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
     fun onAnalysis(
         nowMs: Long, totalMs: Float, downsampleMs: Float, motionMs: Float,
         motionOk: Boolean, inliers: Int, confidence: Float, frameAgeMs: Float?,
+        gyroFallback: Boolean = false,
     ) {
-        analyses.addLast(Analysis(nowMs, totalMs, downsampleMs, motionMs, motionOk, inliers, confidence, frameAgeMs))
+        analyses.addLast(Analysis(nowMs, totalMs, downsampleMs, motionMs, motionOk, inliers, confidence, frameAgeMs, gyroFallback))
         prune(nowMs)
     }
 
@@ -79,6 +81,7 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
             downsampleMsAvg = analyses.avg { it.downsampleMs },
             motionMsAvg = analyses.avg { it.motionMs },
             motionOkPercent = if (analyses.isEmpty()) 0f else 100f * ok / analyses.size,
+            motionGyroPercent = if (analyses.isEmpty()) 0f else 100f * analyses.count { it.gyroFallback } / analyses.size,
             motionInliersAvg = if (okInl.isEmpty()) 0f else okInl.map { it.inliers }.average().toFloat(),
             motionConfidenceAvg = if (okInl.isEmpty()) 0f else okInl.map { it.confidence }.average().toFloat(),
             decodeMsAvg = dAvg,

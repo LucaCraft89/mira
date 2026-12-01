@@ -57,6 +57,7 @@ object DebugReport {
         kv("analysis", "avg ${f1(stats.analysisMsAvg)} ms / max ${f1(stats.analysisMsMax)} ms")
         kv("downsample", "${f1(stats.downsampleMsAvg)} ms")
         kv("motion", "${f1(stats.motionMsAvg)} ms")
+        kv("motion via gyro", "${f1(stats.motionGyroPercent)} %")
         kv("motion ok", "${f1(stats.motionOkPercent)} %")
         kv("motion inliers", f1(stats.motionInliersAvg))
         kv("motion confidence", f1(stats.motionConfidenceAvg))

@@ -57,6 +57,7 @@ import io.github.lucacraft89.mira.core.scanner.motion.DeadReckoner
 import io.github.lucacraft89.mira.core.scanner.motion.FrameDownsampler
 import io.github.lucacraft89.mira.core.scanner.motion.GrayImage
 import io.github.lucacraft89.mira.core.scanner.motion.MotionEstimator
+import io.github.lucacraft89.mira.core.scanner.motion.Similarity
 import io.github.lucacraft89.mira.core.scanner.motion.VelocityEstimator
 import io.github.lucacraft89.mira.core.scanner.decode.ScanPlan
 import io.github.lucacraft89.mira.core.scanner.tracker.Clock
@@ -464,6 +465,24 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         return InertialModel.rotateScene(corners, cam, intr, calibrator.gains)
     }
 
+    /**
+     * The gyro's estimate of the motion between two frames as a similarity in *downsampled image* pixels (or null when
+     * the gyro is not trusted / has no data). Uses the learned time offset and gains.
+     */
+    private fun gyroMotion(prevNs: Long, tsNs: Long, smallWidth: Int, viewW: Float): Similarity? {
+        if (!_tuning.value.inertial || useFront || calibrator.state != InertialState.Active) return null
+        val intr = intrinsics() ?: return null
+        val lagNs = calibrator.bestOffsetMs * 1_000_000L
+        val theta = gyroBuffer.integrate(prevNs + lagNs, tsNs + lagNs) ?: return null
+        val cam = AxisMapping.deviceToCamera(theta, displayRotation)
+        val g = calibrator.gains
+        val gained = doubleArrayOf(cam[0] * g.x, cam[1] * g.y, cam[2] * g.roll)
+        val inView = InertialModel.similarityFor(gained, intr) ?: return null
+        // view px -> downsampled px: the linear part is unchanged, the translation shrinks by the scale between them.
+        val k = viewW / smallWidth
+        return Similarity(inView.a, inView.b, inView.tx / k, inView.ty / k)
+    }
+
     /** One frame interval: compare what the gyro says happened with what vision measured. */
     private fun calibrateGyro(prevNs: Long, tsNs: Long, measuredX: Float, measuredY: Float, measuredRoll: Float) {
         val intr = intrinsics() ?: return
@@ -543,6 +562,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             var downsampleMs = 0f
             var motionMs = 0f
             var motionOk = false
+            var gyroFallback = false
             var inliers = 0
             var confidence = 0f
             if (tuning.motionTracking) {
@@ -557,14 +577,19 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                 downsampleMs = (System.nanoTime() - tD) / 1_000_000f
                 val prev = prevSmall
                 prevSmall = cur
+                // The gyro predicts this frame's motion: it seeds the visual search (so fast moves stay within its
+                // range) and stands in for vision when vision fails (blur, flat scene, too large a jump).
+                val gyroPrior = if (prev != null && prevNs != 0L && realtimeClock) gyroMotion(prevNs, tsNs, cur.width, vw) else null
                 val tM = System.nanoTime()
                 val result = if (prev != null && prev.width == cur.width && prev.height == cur.height) {
-                    estimator.estimate(prev, cur)
+                    estimator.estimate(prev, cur, gyroPrior)
                 } else {
                     null
                 }
                 motionMs = (System.nanoTime() - tM) / 1_000_000f
-                val motion = result?.transform
+                val usedGyro = result == null && gyroPrior != null
+                gyroFallback = usedGyro
+                val motion = result?.transform ?: gyroPrior
                 if (result != null) {
                     motionOk = true
                     inliers = result.inliers
@@ -580,14 +605,25 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                         calibrateGyro(prevNs, tsNs, sx, sy, result.transform.rotation)
                     }
                 } else {
-                    velocity.onFailure()
+                    if (usedGyro && gyroPrior != null) {
+                        // Keep the velocity estimate alive from the gyro-derived shift.
+                        val cx = cur.width / 2f
+                        val cy = cur.height / 2f
+                        velocity.onShift(
+                            (gyroPrior.applyX(cx, cy) - cx) * MOTION_FACTOR * (vw / rw),
+                            (gyroPrior.applyY(cx, cy) - cy) * MOTION_FACTOR * (vh / rh),
+                            dtMs,
+                        )
+                    } else {
+                        velocity.onFailure()
+                    }
                 }
 
                 val moved = reckoner.onMotion(motion, arrivalMs)
                 if (moved.isNotEmpty()) {
                     val view = moved.mapValues { (_, c) -> PositionMapper.toViewCorners(c, crop.width(), crop.height(), rotation, vw, vh) }
                     val hint = MotionHint(captureMs, velocity.vx, velocity.vy, quadPredictor)
-                    _trackerState.value = tracker.onMotion(view, hint)
+                    _trackerState.value = tracker.onMotion(view, hint, trusted = (result != null && result.confidence >= 0.3f) || usedGyro)
                     if (tuning.debugEnabled) _debugQuads.value = DebugQuads(lastRaw.values.toList(), view.values.toList())
                 } else if (tuning.debugEnabled && _debugQuads.value.reckoned.isNotEmpty()) {
                     _debugQuads.value = DebugQuads(lastRaw.values.toList(), emptyList())
@@ -609,7 +645,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             }
 
             stats.onAnalysis(
-                arrivalMs, (System.nanoTime() - t0) / 1_000_000f, downsampleMs, motionMs, motionOk, inliers, confidence, frameAgeMs,
+                arrivalMs, (System.nanoTime() - t0) / 1_000_000f, downsampleMs, motionMs, motionOk, inliers, confidence, frameAgeMs, gyroFallback,
             )
         } catch (_: Throwable) {
             // A bad frame must never kill the analysis loop.

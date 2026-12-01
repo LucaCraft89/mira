@@ -14,15 +14,15 @@ data class TrackingTuning(
     /** Extrapolate outlines forward by frame age + [leadMs] using the measured camera velocity. */
     val prediction: Boolean = true,
     /** Extra look-ahead on top of the measured frame age (display + compositor latency). */
-    val leadMs: Int = 40,
+    val leadMs: Int = 0,
     /** Stiffness of the overlay spring (higher = tighter, less smoothing). */
-    val smootherOmega: Float = 45f,
+    val smootherOmega: Float = 90f,
     /** Height of the analysis frame (16:9). Changing it rebinds the camera. */
     val analysisHeight: Int = 1080,
     /** Use the gyroscope to rotate outlines from capture time to display time (needs calibration against vision). */
     val inertial: Boolean = true,
     /** How old the *displayed* preview frame is, ms. Outlines are moved to where the scene is at `now - this`. */
-    val displayLatencyMs: Int = 60,
+    val displayLatencyMs: Int = 0,
     /** Draw the outlines *inside* the preview frame (CameraX OverlayEffect) so they are exactly in sync with the image. */
     val frameOverlay: Boolean = true,
     /** Camera frame rate target; 60 halves the camera pipeline delay where the device supports it. Rebinds. */
@@ -74,6 +74,8 @@ data class DebugStats(
     val motionMsAvg: Float = 0f,
     /** Share of frames whose motion estimate succeeded, 0..100. */
     val motionOkPercent: Float = 0f,
+    /** Share of frames where vision failed and the gyro supplied the motion. */
+    val motionGyroPercent: Float = 0f,
     val motionInliersAvg: Float = 0f,
     val motionConfidenceAvg: Float = 0f,
     val decodeMsAvg: Float = 0f,

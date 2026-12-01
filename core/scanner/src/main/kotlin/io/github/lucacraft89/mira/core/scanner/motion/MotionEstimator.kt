@@ -141,11 +141,11 @@ class MotionEstimator(private val config: MotionConfig = MotionConfig()) {
      * previous frame (copied, so the caller may reuse its buffer). Returns null for the first
      * frame, after [reset], on size change, or when motion cannot be estimated.
      */
-    fun estimate(cur: GrayImage): MotionResult? {
+    fun estimate(cur: GrayImage, prior: Similarity? = null): MotionResult? {
         val c = curPyr
         c.build(cur, config.levels, copy = true)
         val result = if (hasPrev && prevPyr.width == c.width && prevPyr.height == c.height) {
-            run(prevPyr, c)
+            run(prevPyr, c, prior)
         } else {
             null
         }
@@ -160,16 +160,20 @@ class MotionEstimator(private val config: MotionConfig = MotionConfig()) {
      * Transform mapping point positions in [prev] to their positions in [cur]. Null when the
      * sizes differ or the motion cannot be estimated reliably.
      */
-    fun estimate(prev: GrayImage, cur: GrayImage): MotionResult? {
+    fun estimate(prev: GrayImage, cur: GrayImage, prior: Similarity? = null): MotionResult? {
         if (prev.width != cur.width || prev.height != cur.height) return null
         scratchA.build(prev, config.levels, copy = false)
         scratchB.build(cur, config.levels, copy = false)
-        return run(scratchA, scratchB)
+        return run(scratchA, scratchB, prior)
     }
 
     // ---------------------------------------------------------------------------------------
 
-    private fun run(prev: Pyramid, cur: Pyramid): MotionResult? {
+    /** Expected motion (e.g. from the gyro) used to start each patch's search near the answer; null = start at zero. */
+    private var prior: Similarity? = null
+
+    private fun run(prev: Pyramid, cur: Pyramid, priorMotion: Similarity?): MotionResult? {
+        prior = priorMotion
         val w = prev.width
         val h = prev.height
         if (min(w, h) < 32 || prev.levels != cur.levels) return null
@@ -202,8 +206,11 @@ class MotionEstimator(private val config: MotionConfig = MotionConfig()) {
         if (minEig() / pixels < config.minGradientEnergy) return false
         if (tVar < 1f) return false
 
-        var dx = 0f
-        var dy = 0f
+        // Start the coarse-to-fine search at the prior's displacement for this patch (in coarsest-level pixels).
+        val p = prior
+        val coarse = 1f / (1 shl (prev.levels - 1))
+        var dx = if (p != null) (p.applyX(cx, cy) - cx) * coarse else 0f
+        var dy = if (p != null) (p.applyY(cx, cy) - cy) * coarse else 0f
         for (l in prev.levels - 1 downTo 0) {
             val scale = 1f / (1 shl l)
             val lcx = cx * scale

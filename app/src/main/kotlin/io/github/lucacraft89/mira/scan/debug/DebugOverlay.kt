@@ -77,6 +77,7 @@ fun DebugOverlay(
                 Line("downsample ms", f(stats.downsampleMsAvg))
                 Line("motion ms", f(stats.motionMsAvg))
                 Line("motion ok", "${f(stats.motionOkPercent)} %")
+                Line("motion via gyro", "${f(stats.motionGyroPercent)} %")
                 Line("inliers", f(stats.motionInliersAvg))
                 Line("confidence", f(stats.motionConfidenceAvg))
 

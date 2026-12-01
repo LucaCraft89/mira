@@ -29,6 +29,11 @@ data class TrackerConfig(
     val rearmAbsenceMs: Long = 1000,
     /** Another code must be at least this fraction closer to the centre than the docked one to take the dock. */
     val hysteresisFraction: Float = 0.2f,
+    /**
+     * A code whose motion is still being tracked (see [ScannerTracker.onMotion] `trusted`) keeps its outline this long
+     * after its last decode, so a phone swung too fast to decode through does not lose the overlay.
+     */
+    val coastMs: Long = 1200,
 )
 
 enum class OverlayPhase { Idle, Tracking, Multiple, Lost, Dismissed }
