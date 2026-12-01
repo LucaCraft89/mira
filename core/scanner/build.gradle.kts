@@ -13,6 +13,12 @@ android {
 }
 
 dependencies {
+    api(libs.androidx.camera.core)
+    api(libs.androidx.lifecycle.runtime)
+    api(project(":core:parser"))
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.zxing.cpp.android)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
