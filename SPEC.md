@@ -70,6 +70,7 @@ Permissions: `CAMERA`, `VIBRATE`, `USE_BIOMETRIC`. Wi-Fi connect goes through sy
 - Keep the screen awake while the scanner is open.
 - Haptic: `HapticFeedbackConstants.CONFIRM` on new codes only.
 - Analysis (Lens-style robustness): `STRATEGY_KEEP_ONLY_LATEST`, **1080p default** YUV (measured: 720p decodes 0/5 small codes that 1080p decodes 4/5; see `docs/DECODING_BASELINE.md`), zxing-cpp with try-harder. try-invert runs on alternating frames, try-rotate (1D codes only) on every 4th. **Auto-zoom** (`CameraControl.setZoomRatio`) when a *decoded* code is small (< 8% of the short edge), backing off on user pinch (zxing-cpp returns nothing for undecodable QR symbols, so partial detections can't drive it). Map coordinates from the analysis frame to the viewfinder through a shared CameraX `ViewPort`.
+- **Tracking:** outlines are tracked between decodes (per-frame vision + gyro, drawn inside the preview frame with CameraX `OverlayEffect`) so they stay glued to the code; see `docs/TRACKING.md`.
 - Tracker thresholds: `Lost` after ~300 ms; a dismissed code re-arms only after it has been absent ≥ 1 s; in `Multiple`, the dock only switches when another code is ≥ 20% closer to the frame centre (hysteresis). A → B → A counts as a new scan (haptic + history bump).
 - **`FIDO:/` codes skip the dock entirely:** fire `ACTION_VIEW` straight away and never store them. If no handler exists (no Play Services / passkey provider), show a one-line snackbar: "No passkey handler on this device".
 
