@@ -19,11 +19,20 @@ data class TrackingTuning(
     val smootherOmega: Float = 45f,
     /** Height of the analysis frame (16:9). Changing it rebinds the camera. */
     val analysisHeight: Int = 1080,
+    /** Use the gyroscope to rotate outlines from capture time to display time (needs calibration against vision). */
+    val inertial: Boolean = true,
+    /** How old the *displayed* preview frame is, ms. Outlines are moved to where the scene is at `now - this`. */
+    val displayLatencyMs: Int = 60,
+    /** Camera frame rate target; 60 halves the camera pipeline delay where the device supports it. Rebinds. */
+    val targetFps: Int = 30,
 ) {
     companion object {
         val ANALYSIS_HEIGHTS = listOf(720, 1080, 1440)
         const val MIN_LEAD_MS = 0
         const val MAX_LEAD_MS = 200
+        const val MIN_DISPLAY_LATENCY_MS = 0
+        const val MAX_DISPLAY_LATENCY_MS = 200
+        val TARGET_FPS_OPTIONS = listOf(30, 60)
         const val MIN_OMEGA = 10f
         const val MAX_OMEGA = 120f
     }
@@ -38,6 +47,8 @@ data class MotionHint(
     val validAtMs: Long = 0L,
     val vx: Float = 0f,
     val vy: Float = 0f,
+    /** Gyro-based predictor, when calibrated; preferred over the constant-velocity fallback. */
+    val predictor: QuadPredictor? = null,
 ) {
     companion object {
         val NONE = MotionHint()
@@ -86,6 +97,20 @@ data class DebugStats(
     /** Look-ahead currently applied by the overlay (frame age + lead), ms. */
     val appliedLeadMs: Float = 0f,
     val history: StatsHistory = StatsHistory(),
+    /** "off", "calibrating", "active" or "unreliable". */
+    val inertialState: String = "off",
+    /** Learned gain of gyro prediction versus vision per axis (1.0 = gyro agrees exactly). */
+    val gyroGainX: Float = 0f,
+    val gyroGainY: Float = 0f,
+    val gyroGainRoll: Float = 0f,
+    val gyroHz: Float = 0f,
+    val focalPx: Float = 0f,
+    val focalSource: String = "-",
+    /** Re-sync error: how far dead reckoning had drifted from each fresh decode, view px (avg / max over the window). */
+    val resyncErrorPxAvg: Float = 0f,
+    val resyncErrorPxMax: Float = 0f,
+    /** Frame rate range actually requested ("30-30", "60-60", "default"). */
+    val fpsRange: String = "-",
 ) {
     companion object {
         const val HISTORY = 90
@@ -100,3 +125,11 @@ data class DebugQuads(
     val raw: List<List<Point>> = emptyList(),
     val reckoned: List<List<Point>> = emptyList(),
 )
+
+/**
+ * Moves a quad (viewfinder px) from the scene as of [fromMs] to the scene as of [toMs] (both SystemClock.elapsedRealtime()
+ * ms), using inertial sensors. Returns null when it cannot (uncalibrated, front camera, no samples).
+ */
+fun interface QuadPredictor {
+    fun predict(corners: List<Point>, fromMs: Long, toMs: Long): List<Point>?
+}
