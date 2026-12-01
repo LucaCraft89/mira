@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="scan"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan_short"
+        android:shortcutLongLabel="@string/shortcut_scan_long">
+        <intent
+            android:action="io.github.lucacraft89.mira.action.SCAN"
+            android:targetPackage="io.github.lucacraft89.mira"
+            android:targetClass="io.github.lucacraft89.mira.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="create"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_create"
+        android:shortcutShortLabel="@string/shortcut_create_short"
+        android:shortcutLongLabel="@string/shortcut_create_long">
+        <intent
+            android:action="io.github.lucacraft89.mira.action.CREATE"
+            android:targetPackage="io.github.lucacraft89.mira"
+            android:targetClass="io.github.lucacraft89.mira.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="history"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_history"
+        android:shortcutShortLabel="@string/shortcut_history_short"
+        android:shortcutLongLabel="@string/shortcut_history_long">
+        <intent
+            android:action="io.github.lucacraft89.mira.action.HISTORY"
+            android:targetPackage="io.github.lucacraft89.mira"
+            android:targetClass="io.github.lucacraft89.mira.MainActivity" />
+    </shortcut>
+</shortcuts>

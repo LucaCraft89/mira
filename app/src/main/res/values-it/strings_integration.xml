@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_scan_short">Scansiona</string>
+    <string name="shortcut_scan_long">Scansiona un codice</string>
+    <string name="shortcut_create_short">Crea</string>
+    <string name="shortcut_create_long">Crea un codice QR</string>
+    <string name="shortcut_history_short">Cronologia</string>
+    <string name="shortcut_history_long">Apri la cronologia</string>
+    <string name="tile_scan_label">Scansiona QR</string>
+</resources>
