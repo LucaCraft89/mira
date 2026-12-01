@@ -187,4 +187,31 @@ class InertialTest {
         assertNotNull(c.gains)
         assertTrue(abs(c.gains.x - 1f) < 1e-6)
     }
+
+    @Test fun anActiveCalibratorSurvivesABriefBadPatchButNotASustainedOne() {
+        val c = GyroCalibrator()
+        feed(c, gain = 1f, n = 60, noise = 0.3f)
+        assertEquals(InertialState.Active, c.state)
+        // A few frames of garbage (blur, outliers) must not flip it...
+        val rnd = java.util.Random(3)
+        repeat(4) { c.update(5f, 5f, 0f, rnd.nextGaussian().toFloat() * 20, rnd.nextGaussian().toFloat() * 20, 0f) }
+        assertEquals(InertialState.Active, c.state)
+        // ...but a long stretch of disagreement does.
+        repeat(300) { c.update(rnd.nextGaussian().toFloat() * 6, rnd.nextGaussian().toFloat() * 6, 0f, rnd.nextGaussian().toFloat() * 6, rnd.nextGaussian().toFloat() * 6, 0f) }
+        assertEquals(InertialState.Unreliable, c.state)
+    }
+
+    @Test fun moderatelyImperfectAgreementIsAccepted() {
+        // Correlation about 0.65 and a 0.7 gain (like the field report) used to be rejected at the 0.7 boundary.
+        val c = GyroCalibrator()
+        val rnd = java.util.Random(5)
+        repeat(80) {
+            val p = (rnd.nextGaussian() * 6).toFloat()
+            val m = 0.7f * p + (rnd.nextGaussian() * 4.5).toFloat()
+            c.update(p, 0f, 0f, m, 0f, 0f)
+            c.update(0f, p, 0f, 0f, m, 0f)
+        }
+        assertEquals(InertialState.Active, c.state)
+        assertEquals(0.7f, c.gains.x, 0.15f)
+    }
 }

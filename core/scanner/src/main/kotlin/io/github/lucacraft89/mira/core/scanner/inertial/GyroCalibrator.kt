@@ -19,8 +19,15 @@ class GyroCalibrator(
     private val minSignalPx: Float = 0.8f,
     private val minSignalRad: Float = 0.004f,
     private val minSamples: Int = 12,
-    private val gainRange: ClosedFloatingPointRange<Float> = 0.5f..2.0f,
-    private val minCorrelation: Double = 0.7,
+    /** Gains outside this are clamped when applied. */
+    private val gainRange: ClosedFloatingPointRange<Float> = 0.3f..3.0f,
+    /** To become Active the gyro must agree well with vision on every axis that has data... */
+    private val promoteGain: ClosedFloatingPointRange<Float> = 0.4f..2.5f,
+    private val promoteCorrelation: Double = 0.6,
+    /** ...but once Active it is only dropped after it disagrees clearly for a while (no flapping at the boundary). */
+    private val holdGain: ClosedFloatingPointRange<Float> = 0.3f..3.0f,
+    private val holdCorrelation: Double = 0.4,
+    private val demoteAfter: Int = 10,
 ) {
     private class Axis {
         var sxy = 0.0; var sxx = 0.0; var syy = 0.0; var n = 0.0
@@ -81,6 +88,7 @@ class GyroCalibrator(
     @Synchronized
     fun reset() {
         ax.reset(); ay.reset(); az.reset()
+        badStreak = 0
         state = InertialState.Calibrating
     }
 
@@ -91,13 +99,23 @@ class GyroCalibrator(
         return if (g < 0) -mag else mag
     }
 
-    private fun consistent(a: Axis) = abs(a.gain).toFloat() in gainRange && abs(a.corr) >= minCorrelation
+    private fun promoteOk(a: Axis) = abs(a.gain).toFloat() in promoteGain && abs(a.corr) >= promoteCorrelation
+
+    private fun holdOk(a: Axis) = abs(a.gain).toFloat() in holdGain && abs(a.corr) >= holdCorrelation
+
+    private var badStreak = 0
 
     private fun evaluate(): InertialState {
-        val axes = listOf(ax, ay)
-        val known = axes.filter { known(it) }
+        val known = listOf(ax, ay).filter { known(it) }
         if (known.isEmpty()) return InertialState.Calibrating
+        if (state == InertialState.Active) {
+            badStreak = if (known.any { !holdOk(it) }) badStreak + 1 else 0
+            if (badStreak < demoteAfter) return InertialState.Active
+            badStreak = 0
+            return InertialState.Unreliable
+        }
+        badStreak = 0
         // Any axis with enough data that disagrees with the model makes the whole model untrustworthy.
-        return if (known.all { consistent(it) }) InertialState.Active else InertialState.Unreliable
+        return if (known.all { promoteOk(it) }) InertialState.Active else InertialState.Unreliable
     }
 }

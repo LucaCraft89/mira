@@ -601,7 +601,11 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                     val sx = (nx - cx) * MOTION_FACTOR * (vw / rw)
                     val sy = (ny - cy) * MOTION_FACTOR * (vh / rh)
                     velocity.onShift(sx, sy, dtMs)
-                    if (tuning.inertial && !useFront && realtimeClock && prevNs != 0L) {
+                    // Vision is the ground truth only where it is good: calibrate on sharp, well-supported frames and
+                    // apply what was learned on the blurred ones where vision gives out.
+                    if (tuning.inertial && !useFront && realtimeClock && prevNs != 0L &&
+                        result.confidence >= CALIBRATION_MIN_CONFIDENCE && result.inliers >= CALIBRATION_MIN_INLIERS
+                    ) {
                         calibrateGyro(prevNs, tsNs, sx, sy, result.transform.rotation)
                     }
                 } else {
@@ -831,6 +835,8 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private companion object {
         const val TICK_MS = 100L
         const val STATS_EVERY_MS = 300L
+        const val CALIBRATION_MIN_CONFIDENCE = 0.75f
+        const val CALIBRATION_MIN_INLIERS = 10
 
         /** Assumed capture -> analyzer delay when the sensor clock is not comparable with elapsedRealtime. */
         const val ASSUMED_PIPELINE_MS = 60L

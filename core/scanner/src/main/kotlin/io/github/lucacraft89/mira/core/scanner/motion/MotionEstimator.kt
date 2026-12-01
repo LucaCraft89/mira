@@ -15,11 +15,14 @@ data class MotionConfig(
     val maxIterations: Int = 8,
     /** Min per-pixel Shi-Tomasi eigenvalue (gradient^2 per pixel) for a patch to be tracked. */
     val minGradientEnergy: Float = 25f,
+    /** With a motion prior, blurred (low-gradient) patches are still worth tracking: the prior keeps them honest. */
+    val minGradientEnergyWithPrior: Float = 10f,
     /** Max residual energy / template energy after tracking. */
     val maxResidualRatio: Float = 0.5f,
     /** Inlier reprojection threshold in pixels (level 0). */
     val inlierThreshold: Float = 1.0f,
     val minInliers: Int = 6,
+    val minInliersWithPrior: Int = 4,
     val minInlierFraction: Float = 0.3f,
     val minScale: Float = 0.7f,
     val maxScale: Float = 1.4f,
@@ -192,8 +195,9 @@ class MotionEstimator(private val config: MotionConfig = MotionConfig()) {
                 n++
             }
         }
-        if (n < config.minInliers) return null
-        val minIn = max(config.minInliers, (config.minInlierFraction * n).toInt())
+        val needed = if (prior != null) config.minInliersWithPrior else config.minInliers
+        if (n < needed) return null
+        val minIn = max(needed, (config.minInlierFraction * n).toInt())
         return fit(n, w, h, minIn)
     }
 
@@ -203,7 +207,8 @@ class MotionEstimator(private val config: MotionConfig = MotionConfig()) {
         val pixels = (2 * r + 1) * (2 * r + 1)
         // Texture test on level 0.
         prepareTemplate(prev, 0, cx, cy)
-        if (minEig() / pixels < config.minGradientEnergy) return false
+        val minEnergy = if (prior != null) config.minGradientEnergyWithPrior else config.minGradientEnergy
+        if (minEig() / pixels < minEnergy) return false
         if (tVar < 1f) return false
 
         // Start the coarse-to-fine search at the prior's displacement for this patch (in coarsest-level pixels).
