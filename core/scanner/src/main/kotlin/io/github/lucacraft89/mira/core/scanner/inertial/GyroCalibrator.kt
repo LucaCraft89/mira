@@ -43,12 +43,24 @@ class GyroCalibrator(
     var state: InertialState = InertialState.Calibrating
         private set
 
+    /**
+     * Learned gains. Negative values are legitimate: a gyro axis that is consistently *opposite* to vision (high
+     * |correlation|, negative slope) is a sign convention difference, and the model simply flips it.
+     */
     val gains: RotationGains
         @Synchronized get() = RotationGains(
-            x = if (known(ax)) ax.gain.toFloat().coerceIn(gainRange) else 1f,
-            y = if (known(ay)) ay.gain.toFloat().coerceIn(gainRange) else 1f,
-            roll = if (known(az)) az.gain.toFloat().coerceIn(gainRange) else 1f,
+            x = if (known(ax)) clampGain(ax.gain) else 1f,
+            y = if (known(ay)) clampGain(ay.gain) else 1f,
+            roll = if (known(az)) clampGain(az.gain) else 1f,
         )
+
+    // Diagnostics for the debug panel.
+    @get:Synchronized val corrX: Float get() = ax.corr.toFloat()
+    @get:Synchronized val corrY: Float get() = ay.corr.toFloat()
+    @get:Synchronized val rawGainX: Float get() = ax.gain.toFloat()
+    @get:Synchronized val rawGainY: Float get() = ay.gain.toFloat()
+    @get:Synchronized val knownX: Boolean get() = known(ax)
+    @get:Synchronized val knownY: Boolean get() = known(ay)
 
     /**
      * @param predictedX/Y gyro-predicted image-centre shift (px) over the frame interval, with unit gains
@@ -74,7 +86,12 @@ class GyroCalibrator(
 
     private fun known(a: Axis) = a.n >= minSamples
 
-    private fun consistent(a: Axis) = a.gain.toFloat() in gainRange && a.corr >= minCorrelation
+    private fun clampGain(g: Double): Float {
+        val mag = abs(g).toFloat().coerceIn(gainRange)
+        return if (g < 0) -mag else mag
+    }
+
+    private fun consistent(a: Axis) = abs(a.gain).toFloat() in gainRange && abs(a.corr) >= minCorrelation
 
     private fun evaluate(): InertialState {
         val axes = listOf(ax, ay)

@@ -92,6 +92,9 @@ fun DebugOverlay(
                 Line("velocity", "vx ${f(stats.velocityX)} vy ${f(stats.velocityY)} px/s")
                 Line("inertial", stats.inertialState)
                 Line("gyro gain x/y/roll", "${f2(stats.gyroGainX)} / ${f2(stats.gyroGainY)} / ${f2(stats.gyroGainRoll)}")
+                Line("gyro corr x/y", "${f2(stats.gyroCorrX)} / ${f2(stats.gyroCorrY)}")
+                Line("gyro raw gain x/y", "${f2(stats.gyroRawGainX)} / ${f2(stats.gyroRawGainY)}")
+                Line("gyro lag (learned)", "${DebugReport.f1(stats.gyroLagMs)} ms")
                 Line("gyro Hz", f(stats.gyroHz))
                 Line("focal", "${f(stats.focalPx)} px (${stats.focalSource})")
 

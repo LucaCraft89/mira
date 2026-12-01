@@ -156,9 +156,17 @@ class InertialTest {
         assertEquals(1.3f, c.gains.y, 0.05f)
     }
 
-    @Test fun aWrongSignMakesItUnreliableSoTheCallerFallsBack() {
+    @Test fun aConsistentlyFlippedAxisIsLearnedAsANegativeGain() {
         val c = GyroCalibrator()
         feed(c, gain = -1.0f, n = 60, noise = 0.3f)
+        assertEquals(InertialState.Active, c.state)
+        assertEquals(-1f, c.gains.x, 0.05f)
+        assertEquals(-1f, c.gains.y, 0.05f)
+    }
+
+    @Test fun aGainFarFromOneIsUnreliable() {
+        val c = GyroCalibrator()
+        feed(c, gain = 0.2f, n = 60, noise = 0.05f)
         assertEquals(InertialState.Unreliable, c.state)
     }
 

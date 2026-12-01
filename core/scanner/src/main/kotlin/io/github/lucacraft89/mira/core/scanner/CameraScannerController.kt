@@ -35,7 +35,7 @@ import io.github.lucacraft89.mira.core.scanner.decode.FpsRanges
 import io.github.lucacraft89.mira.core.scanner.inertial.AxisMapping
 import io.github.lucacraft89.mira.core.scanner.inertial.CameraIntrinsics
 import io.github.lucacraft89.mira.core.scanner.inertial.GyroBuffer
-import io.github.lucacraft89.mira.core.scanner.inertial.GyroCalibrator
+import io.github.lucacraft89.mira.core.scanner.inertial.LagSearchCalibrator
 import io.github.lucacraft89.mira.core.scanner.inertial.GyroSource
 import io.github.lucacraft89.mira.core.scanner.inertial.InertialModel
 import io.github.lucacraft89.mira.core.scanner.inertial.InertialState
@@ -340,7 +340,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     // Inertial prediction: gyro integration from capture time to display time, validated against vision.
     private val gyroBuffer = GyroBuffer()
     private val gyro = GyroSource(context, gyroBuffer)
-    private val calibrator = GyroCalibrator()
+    private val calibrator = LagSearchCalibrator()
     @Volatile private var lens: LensFacts = LensFacts.FALLBACK
     @Volatile private var lastBufWidth = 0f
     @Volatile private var lastUprightW = 0
@@ -360,7 +360,9 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     /** Moves [corners] from the scene as of [fromMs] to the scene as of [toMs] using the gyro; null when not trusted. */
     private fun predictInertial(corners: List<Point>, fromMs: Long, toMs: Long): List<Point>? {
         if (!_tuning.value.inertial || useFront || calibrator.state != InertialState.Active) return null
-        val theta = gyroBuffer.integrate(fromMs * 1_000_000L, toMs * 1_000_000L) ?: return null
+        // Read the gyro at the learned offset from the camera clock (see LagSearchCalibrator).
+        val lagNs = calibrator.bestOffsetMs * 1_000_000L
+        val theta = gyroBuffer.integrate(fromMs * 1_000_000L + lagNs, toMs * 1_000_000L + lagNs) ?: return null
         val intr = intrinsics() ?: return null
         val cam = AxisMapping.deviceToCamera(theta, displayRotation)
         return InertialModel.rotateScene(corners, cam, intr, calibrator.gains)
@@ -368,11 +370,17 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
 
     /** One frame interval: compare what the gyro says happened with what vision measured. */
     private fun calibrateGyro(prevNs: Long, tsNs: Long, measuredX: Float, measuredY: Float, measuredRoll: Float) {
-        val theta = gyroBuffer.integrate(prevNs, tsNs) ?: return
         val intr = intrinsics() ?: return
-        val cam = AxisMapping.deviceToCamera(theta, displayRotation)
-        val (px, py, pr) = InertialModel.centreMotion(cam, intr)
-        calibrator.update(px, py, pr, measuredX, measuredY, measuredRoll)
+        val rotation = displayRotation
+        calibrator.update(
+            predict = { offsetMs ->
+                val shiftNs = offsetMs * 1_000_000L
+                gyroBuffer.integrate(prevNs + shiftNs, tsNs + shiftNs)?.let { theta ->
+                    InertialModel.centreMotion(AxisMapping.deviceToCamera(theta, rotation), intr)
+                }
+            },
+            measuredX = measuredX, measuredY = measuredY, measuredRoll = measuredRoll,
+        )
     }
     @Volatile private var lastRaw: Map<String, List<Point>> = emptyMap()
     @Volatile private var lastAnalysisSize = "-"
@@ -596,6 +604,11 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             gyroGainY = calibrator.gains.y,
             gyroGainRoll = calibrator.gains.roll,
             gyroHz = gyroBuffer.rateHz(),
+            gyroLagMs = calibrator.bestOffsetMs.toFloat(),
+            gyroCorrX = calibrator.corrX,
+            gyroCorrY = calibrator.corrY,
+            gyroRawGainX = calibrator.rawGainX,
+            gyroRawGainY = calibrator.rawGainY,
             focalPx = intrinsics()?.focalPx ?: 0f,
             focalSource = lens.source,
             fpsRange = fpsRangeText,

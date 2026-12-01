@@ -104,6 +104,13 @@ data class DebugStats(
     val gyroGainY: Float = 0f,
     val gyroGainRoll: Float = 0f,
     val gyroHz: Float = 0f,
+    /** Learned gyro-vs-camera timestamp offset (gyro is read this much later), ms. */
+    val gyroLagMs: Float = 0f,
+    /** Correlation (-1..1) and unclamped slope of the gyro prediction against vision, per axis. */
+    val gyroCorrX: Float = 0f,
+    val gyroCorrY: Float = 0f,
+    val gyroRawGainX: Float = 0f,
+    val gyroRawGainY: Float = 0f,
     val focalPx: Float = 0f,
     val focalSource: String = "-",
     /** Re-sync error: how far dead reckoning had drifted from each fresh decode, view px (avg / max over the window). */
