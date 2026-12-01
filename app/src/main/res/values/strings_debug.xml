@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_developer">Developer</string>
+    <string name="settings_debug_overlay">Tracking debug overlay</string>
+    <string name="settings_debug_overlay_desc">Shows live scanner statistics and tuning controls over the camera</string>
+</resources>

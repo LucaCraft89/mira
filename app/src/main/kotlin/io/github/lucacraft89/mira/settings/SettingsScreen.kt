@@ -53,6 +53,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val values by settings.values.collectAsState()
+    val tuning by settings.tuning.collectAsState()
     val lockEnabled by store.lockEnabled.collectAsState()
     val paused by store.recordingPaused.collectAsState()
     val lockState by store.lockState.collectAsState()
@@ -136,6 +137,14 @@ fun SettingsScreen(
                 headlineContent = { Text(stringResource(R.string.settings_licenses)) },
                 supportingContent = { Text(stringResource(R.string.settings_licenses_body)) },
             )
+
+            HorizontalDivider()
+            SectionTitle(stringResource(R.string.settings_section_developer))
+            SwitchRow(
+                stringResource(R.string.settings_debug_overlay),
+                stringResource(R.string.settings_debug_overlay_desc),
+                tuning.debugEnabled,
+            ) { settings.setTuning(tuning.copy(debugEnabled = it)) }
         }
     }
 }
