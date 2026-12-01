@@ -279,6 +279,8 @@ fun ScanScreenContent(
                     prediction = state.tuning.prediction,
                     leadMs = state.tuning.leadMs,
                     smootherOmega = state.tuning.smootherOmega,
+                    inertial = state.tuning.inertial,
+                    displayLatencyMs = state.tuning.displayLatencyMs,
                 )
                 if (state.tuning.debugEnabled) DebugQuadsLayer(debugQuads)
             }

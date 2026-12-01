@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.os.SystemClock
 import android.util.Rational
+import android.util.Range
 import android.util.Size
 import android.view.Display
 import android.view.Surface
@@ -28,7 +29,18 @@ import io.github.lucacraft89.mira.core.scanner.debug.DebugQuads
 import io.github.lucacraft89.mira.core.scanner.debug.DebugStats
 import io.github.lucacraft89.mira.core.scanner.debug.MotionHint
 import io.github.lucacraft89.mira.core.scanner.debug.StatsCollector
+import io.github.lucacraft89.mira.core.scanner.debug.QuadPredictor
 import io.github.lucacraft89.mira.core.scanner.decode.DecodePass
+import io.github.lucacraft89.mira.core.scanner.decode.FpsRanges
+import io.github.lucacraft89.mira.core.scanner.inertial.AxisMapping
+import io.github.lucacraft89.mira.core.scanner.inertial.CameraIntrinsics
+import io.github.lucacraft89.mira.core.scanner.inertial.GyroBuffer
+import io.github.lucacraft89.mira.core.scanner.inertial.GyroCalibrator
+import io.github.lucacraft89.mira.core.scanner.inertial.GyroSource
+import io.github.lucacraft89.mira.core.scanner.inertial.InertialModel
+import io.github.lucacraft89.mira.core.scanner.inertial.InertialState
+import io.github.lucacraft89.mira.core.scanner.inertial.Intrinsics
+import io.github.lucacraft89.mira.core.scanner.inertial.LensFacts
 import io.github.lucacraft89.mira.core.scanner.decode.LumaDecoder
 import io.github.lucacraft89.mira.core.scanner.decode.LumaFrame
 import io.github.lucacraft89.mira.core.scanner.decode.PositionMapper
@@ -95,7 +107,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     override fun setTuning(tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning) {
         val old = _tuning.value
         _tuning.value = tuning
-        if (old.analysisHeight != tuning.analysisHeight) bindIfReady()
+        if (old.analysisHeight != tuning.analysisHeight || old.targetFps != tuning.targetFps) bindIfReady()
     }
 
     private val _surfaceRequest = MutableStateFlow<SurfaceRequest?>(null)
@@ -123,6 +135,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     override fun start(owner: LifecycleOwner) {
         check(!released) { "controller released" }
         this.owner = owner
+        gyro.start()
         if (tickJob == null) {
             tickJob = scope.launch {
                 var sinceStats = 0L
@@ -159,6 +172,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         tickJob?.cancel()
         unbind()
         scope.cancel()
+        gyro.stop()
         decodeExecutor.shutdown()
         analysisExecutor.shutdown()
         analysisExecutor.awaitTermination(500, TimeUnit.MILLISECONDS)
@@ -172,11 +186,13 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         if (this.paused == paused) return
         this.paused = paused
         if (paused) {
+            gyro.stop()
             unbind()
             reckoner.clear()
             _surfaceRequest.value = null
             _cameraState.value = _cameraState.value.copy(bound = false)
         } else {
+            gyro.start()
             bindIfReady()
         }
     }
@@ -196,7 +212,22 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         val rotation = display()?.rotation ?: Surface.ROTATION_0
         val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
 
-        val preview = Preview.Builder().setTargetRotation(rotation).build().also {
+        // Frame rate: 60 fps roughly halves the camera pipeline delay; only requested when the device advertises it.
+        val tuningNow = _tuning.value
+        val fpsRange = runCatching {
+            FpsRanges.choose(
+                tuningNow.targetFps,
+                provider.getCameraInfo(selector).supportedFrameRateRanges.map { it.lower to it.upper },
+            )
+        }.getOrNull()
+        fpsRangeText = when {
+            fpsRange != null -> FpsRanges.describe(fpsRange)
+            tuningNow.targetFps > 30 -> "default (${tuningNow.targetFps} fps unsupported)"
+            else -> "default"
+        }
+        val previewBuilder = Preview.Builder().setTargetRotation(rotation)
+        if (fpsRange != null) previewBuilder.setTargetFrameRate(Range(fpsRange.first, fpsRange.second))
+        val preview = previewBuilder.build().also {
             it.setSurfaceProvider(mainExecutor) { request -> _surfaceRequest.value = request }
         }
         val analysis = ImageAnalysis.Builder()
@@ -225,8 +256,17 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             provider.unbindAll()
             val cam = provider.bindToLifecycle(owner, selector, group)
             camera = cam
+            lens = CameraIntrinsics.lensFacts(cam.cameraInfo)
+            calibrator.reset()
             attachObservers(cam, owner, provider)
         } catch (e: Exception) {
+            if (fpsRange != null) {
+                // The requested frame rate did not work with this stream combination: fall back to the default once.
+                _tuning.value = _tuning.value.copy(targetFps = 30)
+                fpsRangeText = "default (${tuningNow.targetFps} fps failed)"
+                bindIfReady()
+                return
+            }
             // Camera unavailable / in use. Surface as "not bound"; the UI shows the idle state.
             camera = null
             _cameraState.value = _cameraState.value.copy(bound = false)
@@ -296,6 +336,44 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private val stats = StatsCollector()
     private val velocity = VelocityEstimator()
     private var prevCaptureNs = 0L
+
+    // Inertial prediction: gyro integration from capture time to display time, validated against vision.
+    private val gyroBuffer = GyroBuffer()
+    private val gyro = GyroSource(context, gyroBuffer)
+    private val calibrator = GyroCalibrator()
+    @Volatile private var lens: LensFacts = LensFacts.FALLBACK
+    @Volatile private var lastBufWidth = 0f
+    @Volatile private var lastUprightW = 0
+    @Volatile private var displayRotation = 0
+    @Volatile private var fpsRangeText = "-"
+    private val quadPredictor = QuadPredictor { corners, fromMs, toMs -> predictInertial(corners, fromMs, toMs) }
+
+    private fun intrinsics(): Intrinsics? {
+        val vw = viewWidth.toFloat()
+        val vh = viewHeight.toFloat()
+        val rw = lastUprightW
+        if (vw <= 0f || vh <= 0f || rw <= 0 || lastBufWidth <= 0f) return null
+        val f = lens.focalPx(lastBufWidth, zoomSnapshot.ratio) * (vw / rw)
+        return Intrinsics(f, vw / 2f, vh / 2f)
+    }
+
+    /** Moves [corners] from the scene as of [fromMs] to the scene as of [toMs] using the gyro; null when not trusted. */
+    private fun predictInertial(corners: List<Point>, fromMs: Long, toMs: Long): List<Point>? {
+        if (!_tuning.value.inertial || useFront || calibrator.state != InertialState.Active) return null
+        val theta = gyroBuffer.integrate(fromMs * 1_000_000L, toMs * 1_000_000L) ?: return null
+        val intr = intrinsics() ?: return null
+        val cam = AxisMapping.deviceToCamera(theta, displayRotation)
+        return InertialModel.rotateScene(corners, cam, intr, calibrator.gains)
+    }
+
+    /** One frame interval: compare what the gyro says happened with what vision measured. */
+    private fun calibrateGyro(prevNs: Long, tsNs: Long, measuredX: Float, measuredY: Float, measuredRoll: Float) {
+        val theta = gyroBuffer.integrate(prevNs, tsNs) ?: return
+        val intr = intrinsics() ?: return
+        val cam = AxisMapping.deviceToCamera(theta, displayRotation)
+        val (px, py, pr) = InertialModel.centreMotion(cam, intr)
+        calibrator.update(px, py, pr, measuredX, measuredY, measuredRoll)
+    }
     @Volatile private var lastRaw: Map<String, List<Point>> = emptyMap()
     @Volatile private var lastAnalysisSize = "-"
     @Volatile private var lastCropText = "-"
@@ -335,10 +413,14 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             val realtimeClock = ageNs in 0..2_000_000_000L
             val captureMs = if (realtimeClock) tsNs / 1_000_000 else arrivalMs - ASSUMED_PIPELINE_MS
             val frameAgeMs = if (realtimeClock) ageNs / 1_000_000f else null
-            val dtMs = if (prevCaptureNs != 0L) (tsNs - prevCaptureNs) / 1_000_000f else 0f
+            val prevNs = prevCaptureNs
+            val dtMs = if (prevNs != 0L) (tsNs - prevNs) / 1_000_000f else 0f
             prevCaptureNs = tsNs
+            displayRotation = display()?.rotation ?: 0
+            lastBufWidth = image.width.toFloat()
 
             val (rw, rh) = PositionMapper.rotatedSize(crop.width(), crop.height(), rotation)
+            lastUprightW = rw
             lastAnalysisSize = "${image.width}x${image.height}"
             lastCropText = "crop ${crop.width()}x${crop.height()}+${crop.left}+${crop.top}  rot $rotation"
 
@@ -376,11 +458,12 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                     val cx = cur.width / 2f
                     val cy = cur.height / 2f
                     val (nx, ny) = result.transform.apply(cx, cy)
-                    velocity.onShift(
-                        (nx - cx) * MOTION_FACTOR * (vw / rw),
-                        (ny - cy) * MOTION_FACTOR * (vh / rh),
-                        dtMs,
-                    )
+                    val sx = (nx - cx) * MOTION_FACTOR * (vw / rw)
+                    val sy = (ny - cy) * MOTION_FACTOR * (vh / rh)
+                    velocity.onShift(sx, sy, dtMs)
+                    if (tuning.inertial && !useFront && realtimeClock && prevNs != 0L) {
+                        calibrateGyro(prevNs, tsNs, sx, sy, result.transform.rotation)
+                    }
                 } else {
                     velocity.onFailure()
                 }
@@ -388,7 +471,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                 val moved = reckoner.onMotion(motion, arrivalMs)
                 if (moved.isNotEmpty()) {
                     val view = moved.mapValues { (_, c) -> PositionMapper.toViewCorners(c, crop.width(), crop.height(), rotation, vw, vh) }
-                    val hint = MotionHint(captureMs, velocity.vx, velocity.vy)
+                    val hint = MotionHint(captureMs, velocity.vx, velocity.vy, quadPredictor)
                     _trackerState.value = tracker.onMotion(view, hint)
                     if (tuning.debugEnabled) _debugQuads.value = DebugQuads(lastRaw.values.toList(), view.values.toList())
                 } else if (tuning.debugEnabled && _debugQuads.value.reckoned.isNotEmpty()) {
@@ -454,6 +537,8 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             val now = SystemClock.elapsedRealtime()
             // Carry results forward through the motion since this frame was captured.
             val advanced = reckoner.onDecoded(token, raw, now)
+            val resync = reckoner.lastResyncError
+            if (resync >= 0f) stats.onResync(now, resync * (vw / uprightW))
             val detections = raw.keys.map { text ->
                 val c = advanced[text] ?: raw.getValue(text)
                 // `advanced` is in full-res upright crop space, same as zxing's positions.
@@ -501,6 +586,19 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             phase = t.phase.name,
             velocityX = velocity.vx,
             velocityY = velocity.vy,
+            inertialState = when {
+                !tuning.inertial -> "off"
+                useFront -> "off (front camera)"
+                !gyro.available -> "no gyroscope"
+                else -> calibrator.state.name.lowercase()
+            },
+            gyroGainX = calibrator.gains.x,
+            gyroGainY = calibrator.gains.y,
+            gyroGainRoll = calibrator.gains.roll,
+            gyroHz = gyroBuffer.rateHz(),
+            focalPx = intrinsics()?.focalPx ?: 0f,
+            focalSource = lens.source,
+            fpsRange = fpsRangeText,
         )
         val snap = stats.snapshot(now, base)
         val age = if (snap.frameAgeKnown) snap.frameAgeMsAvg else ASSUMED_PIPELINE_MS.toFloat()

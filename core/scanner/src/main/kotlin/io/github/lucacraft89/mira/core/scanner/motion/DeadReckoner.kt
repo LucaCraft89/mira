@@ -17,6 +17,15 @@ class DeadReckoner(private val factor: Int, private val maxAgeMs: Long = 1000) {
     private class Quad(var corners: List<Point>, var decodedAtMs: Long)
 
     private val quads = LinkedHashMap<String, Quad>()
+
+    /**
+     * After [onDecoded]: the largest distance (full-res px) between a code's dead-reckoned position and the fresh decode,
+     * both as of the latest frame. It is the tracking error that had accumulated since the previous decode of that
+     * code; -1 when no code was already tracked.
+     */
+    @get:Synchronized
+    var lastResyncError: Float = -1f
+        private set
     private var sinceMark = Similarity.IDENTITY
     private var markToken = 0L
 
@@ -49,11 +58,19 @@ class DeadReckoner(private val factor: Int, private val maxAgeMs: Long = 1000) {
     @Synchronized
     fun onDecoded(token: Long, detections: Map<String, List<Point>>, nowMs: Long): Map<String, List<Point>> {
         val advance = if (token == markToken) toFullRes(sinceMark) else Similarity.IDENTITY
+        var worst = -1f
         for ((text, corners) in detections) {
             val moved = corners.map { p -> Point(advance.applyX(p.x, p.y), advance.applyY(p.x, p.y)) }
             val q = quads[text]
-            if (q == null) quads[text] = Quad(moved, nowMs) else { q.corners = moved; q.decodedAtMs = nowMs }
+            if (q == null) {
+                quads[text] = Quad(moved, nowMs)
+            } else {
+                worst = maxOf(worst, centroidDistance(q.corners, moved))
+                q.corners = moved
+                q.decodedAtMs = nowMs
+            }
         }
+        lastResyncError = worst
         return snapshot()
     }
 
@@ -61,6 +78,14 @@ class DeadReckoner(private val factor: Int, private val maxAgeMs: Long = 1000) {
     fun clear() {
         quads.clear()
         sinceMark = Similarity.IDENTITY
+    }
+
+    private fun centroidDistance(a: List<Point>, b: List<Point>): Float {
+        val ax = a.sumOf { it.x.toDouble() } / a.size
+        val ay = a.sumOf { it.y.toDouble() } / a.size
+        val bx = b.sumOf { it.x.toDouble() } / b.size
+        val by = b.sumOf { it.y.toDouble() } / b.size
+        return Math.hypot(ax - bx, ay - by).toFloat()
     }
 
     private fun snapshot(): Map<String, List<Point>> = quads.mapValuesTo(LinkedHashMap()) { it.value.corners }

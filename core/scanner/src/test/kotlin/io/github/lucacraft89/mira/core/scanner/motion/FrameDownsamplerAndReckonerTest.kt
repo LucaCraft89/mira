@@ -78,4 +78,21 @@ class FrameDownsamplerAndReckonerTest {
         val fresh = listOf(Point(50f, 5f), Point(60f, 5f), Point(60f, 15f), Point(50f, 15f))
         assertEquals(50f, r.onDecoded(token, mapOf("A" to fresh), 60).getValue("A")[0].x, 1e-3f)
     }
+
+    @Test fun resyncErrorMeasuresDriftBetweenReckonedAndFreshDecode() {
+        val r = DeadReckoner(factor = 4)
+        val q = listOf(Point(0f, 0f), Point(10f, 0f), Point(10f, 10f), Point(0f, 10f))
+        r.onDecoded(r.markDecodeStart(), mapOf("A" to q), 0)
+        assertEquals(-1f, r.lastResyncError, 0f) // first sighting: nothing to compare with
+        // Vision says the scene moved 2 downsampled px (8 full-res px) right: reckoned x = 8.
+        r.onMotion(Similarity(1f, 0f, 2f, 0f), 10)
+        // A decode starts on this frame; the true position at that moment turns out to be x = 11.
+        val token = r.markDecodeStart()
+        // One more frame of motion (1 px = 4 full-res px) happens while it runs.
+        r.onMotion(Similarity(1f, 0f, 1f, 0f), 20)
+        val truthAtMark = listOf(Point(11f, 0f), Point(21f, 0f), Point(21f, 10f), Point(11f, 10f))
+        r.onDecoded(token, mapOf("A" to truthAtMark), 30)
+        // Reckoned = 12, fresh decode advanced to the same frame = 15 -> drift 3 px.
+        assertEquals(3f, r.lastResyncError, 1e-3f)
+    }
 }

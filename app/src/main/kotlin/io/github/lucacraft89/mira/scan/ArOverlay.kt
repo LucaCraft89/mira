@@ -71,6 +71,9 @@ fun ArOverlay(
     prediction: Boolean = false,
     leadMs: Int = 0,
     smootherOmega: Float = SMOOTHER_OMEGA,
+    /** Gyro-based prediction (when the controller trusts it) to the displayed frame's time. */
+    inertial: Boolean = false,
+    displayLatencyMs: Int = 60,
 ) {
     val holder = remember { LastOverlays(emptyList()) }
     if (overlays.isNotEmpty()) holder.items = overlays
@@ -90,7 +93,7 @@ fun ArOverlay(
             locked = overlays.any { it.isDocked && pointInQuad(it.corners, boxSize.width / 2f, boxSize.height / 2f) },
         )
         for (item in shown) {
-            key(item.id) { ArCode(item, visible = !lost, onLabelTapped, topInsetPx, motion, prediction, leadMs, smootherOmega) }
+            key(item.id) { ArCode(item, visible = !lost, onLabelTapped, topInsetPx, motion, prediction, leadMs, smootherOmega, inertial, displayLatencyMs) }
         }
     }
 }
@@ -105,11 +108,15 @@ private fun ArCode(
     prediction: Boolean,
     leadMs: Int,
     omega: Float,
+    inertial: Boolean,
+    displayLatencyMs: Int,
 ) {
     val target by rememberUpdatedState(item.corners)
     val motionNow by rememberUpdatedState(motion)
     val predictionNow by rememberUpdatedState(prediction)
     val leadNow by rememberUpdatedState(leadMs)
+    val inertialNow by rememberUpdatedState(inertial)
+    val displayLatencyNow by rememberUpdatedState(displayLatencyMs)
     // Positions now arrive every camera frame (motion tracking), so keep the spring stiff: just enough to hide jitter.
     val smoother = remember(omega) { CornerSmoother(omega = omega) }
     var corners by remember { mutableStateOf(item.corners) }
@@ -123,8 +130,16 @@ private fun ArCode(
             val frameNs = withFrameNanosCompat()
             val dt = ((frameNs - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
             last = frameNs
-            val (dx, dy) = Prediction.shift(motionNow, android.os.SystemClock.elapsedRealtime(), leadNow, predictionNow)
-            corners = smoother.update(Prediction.apply(target, dx, dy), dt)
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            val hint = motionNow
+            // Preferred: rotate the quad with the gyro from the frame's capture time to the time of the frame the
+            // user is looking at (now minus the preview's own delay). Fallback: constant-velocity extrapolation.
+            val inertialQuad = if (inertialNow) hint.predictor?.predict(target, hint.validAtMs, nowMs - displayLatencyNow) else null
+            val aimed = inertialQuad ?: run {
+                val (dx, dy) = Prediction.shift(hint, nowMs, leadNow, predictionNow)
+                Prediction.apply(target, dx, dy)
+            }
+            corners = smoother.update(aimed, dt)
         }
     }
 

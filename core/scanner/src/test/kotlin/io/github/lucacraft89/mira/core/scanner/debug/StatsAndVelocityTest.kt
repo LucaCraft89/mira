@@ -82,4 +82,13 @@ class StatsAndVelocityTest {
         v.onShift(10f, 0f, 0f)      // zero dt
         assertEquals(0f, v.vx)
     }
+
+    @Test fun resyncErrorIsAveragedOverTheWindow() {
+        val c = StatsCollector(windowMs = 1000)
+        c.onResync(0, 2f); c.onResync(100, 6f)
+        val s = c.snapshot(150, DebugStats())
+        assertEquals(4f, s.resyncErrorPxAvg, 1e-3f)
+        assertEquals(6f, s.resyncErrorPxMax, 1e-3f)
+        assertEquals(0f, c.snapshot(5000, DebugStats()).resyncErrorPxAvg, 0f)
+    }
 }

@@ -12,6 +12,9 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
 
     private class Decode(val atMs: Long, val decodeMs: Float, val latencyMs: Float?)
 
+    private class Resync(val atMs: Long, val px: Float)
+
+    private val resyncs = ArrayDeque<Resync>()
     private val analyses = ArrayDeque<Analysis>()
     private val decodes = ArrayDeque<Decode>()
     private val fpsHist = ArrayDeque<Float>()
@@ -34,8 +37,16 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
         prune(nowMs)
     }
 
+    /** Dead-reckoning drift found when a fresh decode arrived, view px. */
+    @Synchronized
+    fun onResync(nowMs: Long, px: Float) {
+        resyncs.addLast(Resync(nowMs, px))
+        prune(nowMs)
+    }
+
     @Synchronized
     fun reset() {
+        resyncs.clear()
         analyses.clear(); decodes.clear()
         fpsHist.clear(); analysisHist.clear(); decodeHist.clear(); ageHist.clear()
     }
@@ -77,6 +88,8 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
             frameAgeKnown = ages.isNotEmpty(),
             decodeLatencyMsAvg = if (lat.isEmpty()) 0f else lat.average().toFloat(),
             history = StatsHistory(fpsHist.toList(), analysisHist.toList(), decodeHist.toList(), ageHist.toList()),
+            resyncErrorPxAvg = if (resyncs.isEmpty()) 0f else resyncs.map { it.px.toDouble() }.average().toFloat(),
+            resyncErrorPxMax = resyncs.maxOfOrNull { it.px } ?: 0f,
         )
     }
 
@@ -91,6 +104,7 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
     private fun prune(nowMs: Long) {
         while (analyses.isNotEmpty() && nowMs - analyses.first().atMs > windowMs) analyses.removeFirst()
         while (decodes.isNotEmpty() && nowMs - decodes.first().atMs > windowMs) decodes.removeFirst()
+        while (resyncs.isNotEmpty() && nowMs - resyncs.first().atMs > windowMs) resyncs.removeFirst()
     }
 
     private fun push(d: ArrayDeque<Float>, v: Float) {
