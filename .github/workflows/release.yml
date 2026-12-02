@@ -72,7 +72,7 @@ jobs:
           MIRA_KEYSTORE_PASSWORD: ${{ secrets.MIRA_KEYSTORE_PASSWORD }}
           MIRA_KEY_ALIAS: ${{ secrets.MIRA_KEY_ALIAS }}
           MIRA_KEY_PASSWORD: ${{ secrets.MIRA_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease -PversionName="${{ steps.version.outputs.name }}"
+        run: ./gradlew :app:assembleRelease :app:bundleRelease -PversionName="${{ steps.version.outputs.name }}"
 
       - name: Verify the APK
         run: |
@@ -84,6 +84,13 @@ jobs:
           if "$aapt2" dump permissions "$apk" | grep -q "android.permission.INTERNET"; then
             echo "::error::INTERNET permission found in the release APK"; exit 1
           fi
+
+      - name: Keep the Play Store bundle (not published on GitHub)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mira-${{ steps.version.outputs.name }}-play-bundle
+          path: app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
 
       - name: Name the artifacts and checksum them
         run: |

@@ -167,7 +167,7 @@ Types: URL, text, Wi-Fi (SSID / password / WPA2-WPA3-WEP-none / hidden), contact
 
 ## 8. Project
 - **License:** GPL-3.0-or-later
-- **Distribution:** GitHub Releases (signed APK, Obtainium-friendly) and IzzyOnDroid. F-Droid dropped.
+- **Distribution:** GitHub Releases (signed APK, Obtainium-friendly), IzzyOnDroid and Google Play (same signing key). F-Droid dropped.
 - **Languages:** English + Italian; Weblate later
 - **Name:** Mira (Italian for "aim/sight"). Display name "Mira", store title "Mira – QR & Barcode Scanner"
 - **CI:** GitHub Actions: lint, unit tests, build release, attach APK to tag
@@ -203,7 +203,7 @@ core/qrgen/         → encoder + styled renderer + SVG writer + scannability ch
 
 All six milestones are implemented. Differences from the plan above, and what is still open:
 
-* **Distribution:** GitHub Releases (Obtainium) and IzzyOnDroid only; F-Droid dropped (see §8).
+* **Distribution:** GitHub Releases (Obtainium), IzzyOnDroid and Google Play; F-Droid dropped (see §8).
 * **Scanner:** analysis is 1080p, not 720p (measured, `docs/DECODING_BASELINE.md`); outlines are tracked between decodes with vision + gyroscope and drawn inside the preview frame (`docs/TRACKING.md`). A debug overlay (Settings → Developer) exposes the pipeline.
 * **Picked images:** open in their own viewer (camera paused) with the same highlighting and selection, instead of showing over the live camera.
 * **Link safety:** look-alike detection uses a JVM script-mixing check; the platform ICU `SpoofChecker` is not in the public SDK stubs.

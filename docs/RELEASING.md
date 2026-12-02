@@ -77,9 +77,24 @@ Without those variables the release build is unsigned (useful only for local che
 * **GitHub Releases / Obtainium:** automatic with the steps above.
 * **IzzyOnDroid:** the repository already carries fastlane-style metadata under `fastlane/metadata/android/` (titles,
   descriptions, icon, feature graphic, changelogs). Add phone screenshots under
-  `fastlane/metadata/android/<locale>/images/phoneScreenshots/` (take them on a device) and follow IzzyOnDroid's
-  inclusion instructions at <https://gitlab.com/IzzyOnDroid/repo>. The app has no proprietary dependencies and no
-  trackers, which is what they check.
+  `fastlane/metadata/android/<locale>/images/phoneScreenshots/` (take them on a device), then open an inclusion request
+  at <https://gitlab.com/IzzyOnDroid/repo> pointing at this repository. Izzy serves the APK from the GitHub release, so
+  it is signed with your key. They check for no proprietary dependencies and no trackers.
+* **Google Play:** every release run also builds `app-release.aab`, kept as the workflow artifact
+  `mira-<version>-play-bundle` (Actions → the run → Artifacts, 30 days). Upload that file by hand in the Play Console.
+  One-time setup:
+  1. Create a developer account (one-off fee). A new personal account must first run a closed test with 12 testers for
+     14 days before it can publish to production.
+  2. Create the app, enrol in **Play App Signing**, and choose to **upload the existing key** (the Console gives you the
+     PEPK tool; feed it `signing/mira-release.jks`). Then Play re-signs with the *same* key as GitHub and IzzyOnDroid, so
+     a copy from any source updates over any other. If you let Google generate a new key instead, Play installs can never
+     be updated from GitHub/Izzy builds (and vice versa).
+  3. Listing: title/descriptions come from `fastlane/metadata/android/<locale>/` (title max 30, short max 80, full max
+     4000 characters); add at least 2 phone screenshots, the 512 px icon and the feature graphic from the same folder.
+  4. Privacy policy URL: <https://github.com/LucaCraft89/mira/blob/main/PRIVACY.md>. Data safety form: no data collected,
+     none shared. Content rating questionnaire, target audience (not for children) and the "ads: none" declaration are
+     also required.
+  5. The camera permission is declared; the app needs no "sensitive permission" declaration.
 * F-Droid is not a target: some dependencies ship prebuilt native libraries.
 
 ## Regenerating store graphics
