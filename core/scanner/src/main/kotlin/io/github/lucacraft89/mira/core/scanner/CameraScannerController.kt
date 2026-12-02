@@ -393,11 +393,30 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     }
 
     private fun createOverlayEffect(): OverlayEffect {
-        val thread = overlayThread ?: HandlerThread("mira-overlay").also { it.start(); overlayThread = it }
+        val thread = overlayThread ?: GuardedHandlerThread("mira-overlay") { overlayFailed() }.also { it.start(); overlayThread = it }
         return OverlayEffect(CameraEffect.PREVIEW, 0, SafeHandler(thread.looper) { overlayFailed() }) {
             // The effect failed at runtime: fall back to the Compose outlines.
             _tuning.value = _tuning.value.copy(frameOverlay = false)
         }.also { effect -> effect.setOnDrawListener { frame -> drawOutlines(frame) } }
+    }
+
+    /**
+     * A looper thread that survives exceptions thrown by messages. The crash seen in 0.1.1 came from
+     * `SurfaceTexture`'s own internal handler (`updateTexImage` on a surface being torn down), which shares this
+     * looper but is not our [SafeHandler], so only the looper itself can catch it. Re-entering `Looper.loop()` after
+     * an exception is safe: the failed message is already gone and the queue is intact.
+     */
+    private class GuardedHandlerThread(name: String, private val onFailure: () -> Unit) : HandlerThread(name) {
+        override fun onLooperPrepared() {
+            while (true) {
+                try {
+                    android.os.Looper.loop()
+                    return // the looper was quit
+                } catch (e: RuntimeException) {
+                    onFailure()
+                }
+            }
+        }
     }
 
     /**
