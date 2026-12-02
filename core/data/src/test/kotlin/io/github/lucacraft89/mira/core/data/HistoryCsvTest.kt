@@ -33,19 +33,19 @@ class HistoryCsvTest {
     }
 
     @Test fun quotesCommasQuotesAndNewlines() {
-        assertEquals("plain", HistoryCsv.quote("plain"))
-        assertEquals("\"a,b\"", HistoryCsv.quote("a,b"))
-        assertEquals("\"say \"\"hi\"\"\"", HistoryCsv.quote("say \"hi\""))
-        assertEquals("\"line1\nline2\"", HistoryCsv.quote("line1\nline2"))
-        assertEquals("\"a\r\nb\"", HistoryCsv.quote("a\r\nb"))
+        assertEquals("plain", CsvFormat.quote("plain"))
+        assertEquals("\"a,b\"", CsvFormat.quote("a,b"))
+        assertEquals("\"say \"\"hi\"\"\"", CsvFormat.quote("say \"hi\""))
+        assertEquals("\"line1\nline2\"", CsvFormat.quote("line1\nline2"))
+        assertEquals("\"a\r\nb\"", CsvFormat.quote("a\r\nb"))
     }
 
     @Test fun formulaStartsAreNeutralised() {
         for (start in listOf("=1+1", "+1", "-1", "@SUM(A1)", "\tx", "\rx")) {
-            assertEquals("'$start", HistoryCsv.guardFormula(start))
+            assertEquals("'$start", CsvFormat.guardFormula(start))
         }
-        assertEquals("safe=value", HistoryCsv.guardFormula("safe=value"))
-        assertEquals("", HistoryCsv.guardFormula(""))
+        assertEquals("safe=value", CsvFormat.guardFormula("safe=value"))
+        assertEquals("", CsvFormat.guardFormula(""))
         val csv = decode(HistoryCsv.encode(listOf(entry("=HYPERLINK(\"http://evil\",\"x\")", title = "-2+3", notes = "@x"))))
         val row = csv.lines()[1]
         assertTrue(row, row.startsWith("\"'=HYPERLINK(\"\"http://evil\"\",\"\"x\"\")\","))

@@ -29,6 +29,7 @@ import io.github.lucacraft89.mira.create.FullscreenQrScreen
 import io.github.lucacraft89.mira.create.ShareInQrScreen
 import io.github.lucacraft89.mira.history.HistoryScreen
 import io.github.lucacraft89.mira.integration.LaunchRequest
+import io.github.lucacraft89.mira.scan.BatchScreen
 import io.github.lucacraft89.mira.scan.ScanScreen
 import io.github.lucacraft89.mira.scan.ScanViewModel
 import io.github.lucacraft89.mira.settings.SettingsScreen
@@ -40,6 +41,9 @@ sealed interface Route {
     data object History : Route
     data object Create : Route
     data object Settings : Route
+
+    /** The list collected in batch mode. */
+    data object Batch : Route
 
     /** Fullscreen QR for text shared into Mira. */
     data class ShareText(val text: String) : Route
@@ -123,6 +127,7 @@ fun MiraApp(launchRequest: LaunchRequest? = null, onLaunchHandled: () -> Unit = 
                             onOpenHistory = { backStack.add(Route.History) },
                             onOpenCreate = { backStack.add(Route.Create) },
                             onOpenSettings = { backStack.add(Route.Settings) },
+                            onOpenBatch = { backStack.add(Route.Batch) },
                             viewModel = scanViewModel,
                         )
                     }
@@ -136,6 +141,9 @@ fun MiraApp(launchRequest: LaunchRequest? = null, onLaunchHandled: () -> Unit = 
                     }
                     entry<Route.Create> {
                         CreateScreen(onBack = pop, sink = container.recorder, shareUris = shareUris)
+                    }
+                    entry<Route.Batch> {
+                        BatchScreen(viewModel = scanViewModel, onBack = pop)
                     }
                     entry<Route.Settings> {
                         SettingsScreen(settings = container.settings, store = container.historyStore, onBack = pop)

@@ -98,6 +98,8 @@ class ScanActions(
     val onGrantCamera: () -> Unit,
     val onOpenAppSettings: () -> Unit,
     val dock: DockCallbacks,
+    val onBatchMode: (Boolean) -> Unit = {},
+    val onOpenBatch: () -> Unit = {},
 )
 
 /** The scanner home screen: camera, AR overlay, dock and controls, wired to a [ScanViewModel]. */
@@ -107,6 +109,7 @@ fun ScanScreen(
     onOpenCreate: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenBatch: () -> Unit = {},
     viewModel: ScanViewModel = viewModel(
         factory = ScanViewModel.Factory(LocalContext.current, remember { InMemorySettings() }),
     ),
@@ -195,8 +198,10 @@ fun ScanScreen(
         viewModel.onImagePicked(uri)
     }
 
-    val actions = remember(viewModel, launcher, onOpenHistory, onOpenCreate, onOpenSettings) {
+    val actions = remember(viewModel, launcher, onOpenHistory, onOpenCreate, onOpenSettings, onOpenBatch) {
         ScanActions(
+            onBatchMode = viewModel::setBatchMode,
+            onOpenBatch = onOpenBatch,
             onOpenHistory = onOpenHistory,
             onOpenCreate = onOpenCreate,
             onOpenSettings = onOpenSettings,
@@ -262,7 +267,13 @@ fun ScanScreenContent(
     val density = LocalDensity.current
     val holder = remember { DockHolder() }
     state.dock?.let { holder.model = it }
-    val dockVisible = state.dock != null
+    // Batch mode swaps the dock for the tray (a picked image still gets the dock, so its codes can be opened).
+    val batchTray = state.batch != null && !state.fromGallery
+    val dockVisible = state.dock != null && !batchTray
+    var confirmExitBatch by remember { mutableStateOf(false) }
+    val exitBatch = {
+        if (state.batch?.entries?.isNotEmpty() == true) confirmExitBatch = true else actions.onBatchMode(false)
+    }
     val cameraGranted = permission == CameraPermissionUi.Granted
     val inGallery = state.galleryImage != null
     // Camera-only chrome (controls, zoom, idle hint) is hidden while a picked image is shown.
@@ -332,7 +343,18 @@ fun ScanScreenContent(
                 .padding(top = 8.dp),
         )
 
-        if (liveUi && state.phase == OverlayPhase.Idle && !dockVisible) {
+        if (liveUi) {
+            ScanModeSwitch(
+                batch = state.batch != null,
+                onBatch = { on -> if (on) actions.onBatchMode(true) else exitBatch() },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(top = 72.dp),
+            )
+        }
+
+        if (liveUi && state.phase == OverlayPhase.Idle && !dockVisible && !batchTray) {
             Surface(
                 modifier = Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
                 shape = CircleShape,
@@ -380,6 +402,9 @@ fun ScanScreenContent(
                     .padding(end = 12.dp, top = 72.dp, bottom = 12.dp),
                 contentAlignment = Alignment.BottomCenter,
             ) {
+                if (batchTray) {
+                    state.batch?.let { BatchTray(it, onReview = actions.onOpenBatch, onExit = exitBatch, modifier = Modifier.fillMaxWidth()) }
+                }
                 AnimatedVisibility(
                     visible = dockVisible,
                     enter = slideInHorizontally { it } + fadeIn(),
@@ -417,6 +442,14 @@ fun ScanScreenContent(
                     )
                     ZoomSlider(state.camera, actions.onZoom, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp))
                 }
+                if (batchTray) {
+                    state.batch?.let {
+                        BatchTray(
+                            it, onReview = actions.onOpenBatch, onExit = exitBatch,
+                            modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 12.dp),
+                        )
+                    }
+                }
                 AnimatedVisibility(
                     visible = dockVisible,
                     enter = slideInVertically { it } + fadeIn(),
@@ -441,7 +474,30 @@ fun ScanScreenContent(
                 }
             }
         }
+
+        if (confirmExitBatch) {
+            ConfirmExitBatchDialog(
+                count = state.batch?.distinct ?: 0,
+                onConfirm = { confirmExitBatch = false; actions.onBatchMode(false) },
+                onDismiss = { confirmExitBatch = false },
+            )
+        }
     }
+}
+
+@Composable
+private fun ConfirmExitBatchDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.batch_exit_title)) },
+        text = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.batch_exit_body, count, count)) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onConfirm) { Text(stringResource(R.string.batch_exit_confirm)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.batch_exit_keep)) }
+        },
+    )
 }
 
 private class DockHolder {

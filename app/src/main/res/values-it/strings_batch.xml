@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_mode_single">Singolo</string>
+    <string name="batch_mode_batch">Multiplo</string>
+    <string name="batch_tray_empty">Modalità multipla: inquadra i codici e ognuno viene aggiunto all\'elenco</string>
+    <string name="batch_last">Ultimo: %1$s</string>
+    <string name="batch_review">Vedi elenco</string>
+    <string name="batch_exit">Esci</string>
+    <plurals name="batch_codes">
+        <item quantity="one">%d codice</item>
+        <item quantity="other">%d codici</item>
+        <item quantity="many">%d codici</item>
+    </plurals>
+    <plurals name="batch_scans">
+        <item quantity="one">%d scansione</item>
+        <item quantity="other">%d scansioni</item>
+        <item quantity="many">%d scansioni</item>
+    </plurals>
+
+    <string name="batch_cd_back">Torna allo scanner</string>
+    <string name="batch_cd_more">Altre opzioni</string>
+    <string name="batch_cd_remove">Rimuovi %1$s</string>
+    <string name="batch_count_repeats">Conta le ripetizioni</string>
+    <string name="batch_count_repeats_summary">Un codice che esce dall\'inquadratura e rientra viene contato di nuovo. Disattivato: ogni codice compare una sola volta</string>
+    <string name="batch_list_empty">Ancora nulla. Torna indietro e inquadra dei codici</string>
+    <string name="batch_copy">Copia</string>
+    <string name="batch_share">Condividi</string>
+    <string name="batch_csv">CSV</string>
+    <string name="batch_copied">Copiato</string>
+    <string name="batch_csv_saved">CSV salvato</string>
+    <string name="batch_csv_failed">Impossibile scrivere il file</string>
+    <string name="batch_clear">Svuota elenco</string>
+    <string name="batch_clear_title">Svuotare l\'elenco?</string>
+    <string name="batch_clear_body">I codici restano nella cronologia.</string>
+    <string name="batch_cancel">Annulla</string>
+
+    <string name="batch_exit_title">Uscire dalla modalità multipla?</string>
+    <plurals name="batch_exit_body">
+        <item quantity="one">L\'elenco di %d codice verrà scartato. Il codice resta nella cronologia.</item>
+        <item quantity="other">L\'elenco di %d codici verrà scartato. I codici restano nella cronologia.</item>
+        <item quantity="many">L\'elenco di %d codici verrà scartato. I codici restano nella cronologia.</item>
+    </plurals>
+    <string name="batch_exit_confirm">Scarta ed esci</string>
+    <string name="batch_exit_keep">Continua a scansionare</string>
+</resources>

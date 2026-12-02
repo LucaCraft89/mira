@@ -29,6 +29,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -50,6 +53,8 @@ data class ScanUiState(
     /** Camera velocity for extrapolating outlines to display time. */
     val motion: io.github.lucacraft89.mira.core.scanner.debug.MotionHint = io.github.lucacraft89.mira.core.scanner.debug.MotionHint.NONE,
     val tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning = io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning(),
+    /** Non-null while batch mode is on (even when still empty). */
+    val batch: BatchState? = null,
 )
 
 /** The picked image with its codes as overlays in *image* pixels (the UI maps them onto the displayed image). */
@@ -95,6 +100,7 @@ class ScanViewModel(
     private val sink: ScanSink = ScanSink.NoOp,
     private val imageLoader: ImageLoader,
     private val spoof: SpoofDetector = SpoofDetector.None,
+    private val wallClockMs: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     private val _controller = MutableStateFlow<ScannerController?>(null)
@@ -107,14 +113,20 @@ class ScanViewModel(
     private val effectChannel = Channel<ScanEffect>(Channel.BUFFERED)
     val effects: Flow<ScanEffect> = effectChannel.receiveAsFlow()
 
+    // --- batch mode ---------------------------------------------------------------------------------------
+    private val batchSession = BatchSession()
+    private val _batch = MutableStateFlow<BatchState?>(null)
+    val batch: StateFlow<BatchState?> = _batch
+    private var batchJob: kotlinx.coroutines.Job? = null
+
     private var cachedKey: DockedCode? = null
     private var cachedModel: DockUiModel? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<ScanUiState> = _controller
         .flatMapLatest { c ->
-            if (c == null) flowOf(ScanUiState())
-            else combine(c.trackerState, c.cameraState, gallery, c.tuning) { t, cam, g, tun ->
+            if (c == null) _batch.map { ScanUiState(batch = it) }
+            else combine(c.trackerState, c.cameraState, gallery, c.tuning, _batch) { t, cam, g, tun, batch ->
                 val shown = g?.current ?: t.docked
                 ScanUiState(
                     phase = t.phase,
@@ -127,6 +139,7 @@ class ScanViewModel(
                     galleryImage = galleryUi(g),
                     motion = t.motion,
                     tuning = tun,
+                    batch = batch,
                 )
             }
         }
@@ -194,14 +207,69 @@ class ScanViewModel(
             when (e) {
                 is ScanEvent.NewCode -> {
                     closeGallery()
-                    if (settings.hapticsEnabled) effectChannel.trySend(ScanEffect.Haptic)
-                    reportScan(e.code)
+                    // Batch mode ticks and records the codes it collects itself, so the dock's first-code path stays quiet.
+                    if (_batch.value == null) {
+                        if (settings.hapticsEnabled) effectChannel.trySend(ScanEffect.Haptic)
+                        reportScan(e.code)
+                    }
                 }
                 is ScanEvent.FidoHandoff -> effectChannel.trySend(ScanEffect.Fido(e.text))
                 is ScanEvent.DockSwap -> Unit
             }
         }
         c.consumeEvents(eventFilter.lastHandledId)
+    }
+
+    // --- batch mode ---------------------------------------------------------------------------------------
+
+    /** Switch between single-code and batch scanning. Turning it off discards the collected list. */
+    fun setBatchMode(on: Boolean) {
+        if (on == (_batch.value != null)) return
+        batchJob?.cancel()
+        batchJob = null
+        if (!on) {
+            batchSession.clear()
+            _batch.value = null
+            return
+        }
+        _batch.value = batchSession.state
+        // Polled rather than collected: a perfectly still phone publishes identical outlines, but the dwell timer
+        // inside the session must keep running.
+        batchJob = viewModelScope.launch {
+            while (isActive) {
+                delay(BATCH_POLL_MS)
+                if (gallery.value == null) feedBatch(_controller.value?.trackerState?.value?.overlays.orEmpty())
+            }
+        }
+    }
+
+    internal fun feedBatch(overlays: List<OverlayItem>) {
+        if (_batch.value == null) return
+        val changes = batchSession.onVisible(
+            codes = overlays.map { DockedCode(it.text, it.format) },
+            nowMs = wallClockMs(),
+            accept = { ContentParser.parse(it.text, it.format).shouldPersistToHistory },
+        )
+        if (changes.isEmpty()) return
+        _batch.value = batchSession.state
+        if (settings.hapticsEnabled) effectChannel.trySend(ScanEffect.Haptic)
+        // Saved like any scan (encrypted history), which also keeps the list if the app is killed mid-batch.
+        changes.filter { it.isNew }.forEach { reportScan(it.entry.code) }
+    }
+
+    fun removeFromBatch(text: String) {
+        batchSession.remove(text)
+        if (_batch.value != null) _batch.value = batchSession.state
+    }
+
+    fun clearBatch() {
+        batchSession.clear()
+        if (_batch.value != null) _batch.value = batchSession.state
+    }
+
+    fun setBatchCountRepeats(on: Boolean) {
+        batchSession.setCountRepeats(on)
+        if (_batch.value != null) _batch.value = batchSession.state
     }
 
     fun dismiss() {
@@ -284,7 +352,12 @@ class ScanViewModel(
     }
 
     override fun onCleared() {
+        batchJob?.cancel()
         release()
+    }
+
+    private companion object {
+        const val BATCH_POLL_MS = 100L
     }
 
     class Factory(

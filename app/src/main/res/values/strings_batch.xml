@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_mode_single">Single</string>
+    <string name="batch_mode_batch">Batch</string>
+    <string name="batch_tray_empty">Batch mode: point at codes and each one is added to the list</string>
+    <string name="batch_last">Last: %1$s</string>
+    <string name="batch_review">View list</string>
+    <string name="batch_exit">Exit</string>
+    <plurals name="batch_codes">
+        <item quantity="one">%d code</item>
+        <item quantity="other">%d codes</item>
+    </plurals>
+    <plurals name="batch_scans">
+        <item quantity="one">%d scan</item>
+        <item quantity="other">%d scans</item>
+    </plurals>
+
+    <string name="batch_cd_back">Back to the scanner</string>
+    <string name="batch_cd_more">More options</string>
+    <string name="batch_cd_remove">Remove %1$s</string>
+    <string name="batch_count_repeats">Count repeats</string>
+    <string name="batch_count_repeats_summary">A code that leaves the view and comes back is counted again. Off: every code is listed once</string>
+    <string name="batch_list_empty">Nothing scanned yet. Go back and point the camera at some codes</string>
+    <string name="batch_copy">Copy</string>
+    <string name="batch_share">Share</string>
+    <string name="batch_csv">CSV</string>
+    <string name="batch_copied">Copied</string>
+    <string name="batch_csv_saved">CSV saved</string>
+    <string name="batch_csv_failed">Couldn\'t write the file</string>
+    <string name="batch_clear">Clear list</string>
+    <string name="batch_clear_title">Clear the list?</string>
+    <string name="batch_clear_body">The codes stay in your history.</string>
+    <string name="batch_cancel">Cancel</string>
+
+    <string name="batch_exit_title">Leave batch mode?</string>
+    <plurals name="batch_exit_body">
+        <item quantity="one">The list of %d code will be discarded. The code stays in your history.</item>
+        <item quantity="other">The list of %d codes will be discarded. The codes stay in your history.</item>
+    </plurals>
+    <string name="batch_exit_confirm">Discard and exit</string>
+    <string name="batch_exit_keep">Keep scanning</string>
+</resources>
