@@ -118,6 +118,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     override fun setTuning(tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning) {
         val old = _tuning.value
         _tuning.value = tuning
+        if (old.targetFps != tuning.targetFps) fpsRangeFailed = false
         if (old.analysisHeight != tuning.analysisHeight || old.targetFps != tuning.targetFps || old.frameOverlay != tuning.frameOverlay) bindIfReady()
     }
 
@@ -132,6 +133,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private var useFront = false
     private var released = false
     @Volatile private var paused = false
+    private var fpsRangeFailed = false
     private var frameIndex = 0L
     private var tickJob: kotlinx.coroutines.Job? = null
 
@@ -227,7 +229,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
 
         // Frame rate: 60 fps roughly halves the camera pipeline delay; only requested when the device advertises it.
         val tuningNow = _tuning.value
-        val fpsRange = runCatching {
+        val fpsRange = if (fpsRangeFailed) null else runCatching {
             FpsRanges.choose(
                 tuningNow.targetFps,
                 provider.getCameraInfo(selector).supportedFrameRateRanges.map { it.lower to it.upper },
@@ -287,7 +289,9 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                 return
             }
             if (fpsRange != null) {
-                // The requested frame rate did not work with this stream combination: fall back to the default once.
+                // The requested frame rate did not work with this stream combination: fall back to the default once
+                // (the flag also stops a 30 fps request from being retried, since 30 now asks for a range too).
+                fpsRangeFailed = true
                 _tuning.value = _tuning.value.copy(targetFps = 30)
                 fpsRangeText = "default (${tuningNow.targetFps} fps failed)"
                 bindIfReady()

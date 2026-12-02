@@ -45,6 +45,7 @@ How to read a report:
 
 | Line | Healthy | Meaning when off |
 |---|---|---|
+| analysis fps | ≈ target fps (30) | well below it (e.g. 15) = the camera lowered its frame rate, usually dim light; Mira now pins the 30 fps range, "fps range" in the report shows what was requested |
 | frame age | ~100 ms, "known" | the camera pipeline delay; not fixable in software (60 fps is not offered by this phone) |
 | analysis ms | < 15 | CPU pressure |
 | motion ok / via gyro | high / small | high "via gyro" = vision failing (blur, flat scene) |
