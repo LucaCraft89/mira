@@ -127,6 +127,8 @@ abstract class StoreScreenshotsBase(private val locale: String) {
 
     @Test fun scanSeveralCodes() = capture("2_several_codes.png") { ScanShot("scene_multi", "WIFI:T:WPA;S:Cafe Mira;P:mira-guest-2026;;") }
 
+    @Test fun scanSuspiciousLink() = capture("3_suspicious_link.png") { ScanShot("scene_phish", "http://mybank.com@verify-login.example.net/secure") }
+
     @Test fun history() {
         val now = System.currentTimeMillis()
         fun entry(id: Long, text: String, format: String, ago: Long, source: HistorySource = HistorySource.Scanned, title: String? = null, pinned: Boolean = false) =
@@ -144,7 +146,7 @@ abstract class StoreScreenshotsBase(private val locale: String) {
                 entry(7, "mailto:hello@example.com?subject=Hello", "QRCode", 3 * 24 * hour + 2 * hour),
             ),
         )
-        capture("3_history.png") { HistoryScreen(store = store, onBack = {}, onShowAsQr = {}) }
+        capture("4_history.png") { HistoryScreen(store = store, onBack = {}, onShowAsQr = {}) }
     }
 
     @Test fun createStyledCode() {
@@ -160,7 +162,7 @@ abstract class StoreScreenshotsBase(private val locale: String) {
             override fun decode(argb: IntArray, w: Int, h: Int): String? =
                 runCatching { MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(w, h, argb)))).text }.getOrNull()
         }
-        capture("4_create.png") { CreateScreen(onBack = {}, presetStore = remember { InMemoryPresetStore() }, decoder = decoder, initialDraft = draft) }
+        capture("5_create.png") { CreateScreen(onBack = {}, presetStore = remember { InMemoryPresetStore() }, decoder = decoder, initialDraft = draft) }
     }
 }
 

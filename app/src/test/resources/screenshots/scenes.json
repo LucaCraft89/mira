@@ -72,5 +72,31 @@
     ]
    }
   ]
+ },
+ "scene_phish": {
+  "codes": [
+   {
+    "text": "http://mybank.com@verify-login.example.net/secure",
+    "format": "QRCode",
+    "corners": [
+     [
+      275.3,
+      779.9
+     ],
+     [
+      769.1,
+      745.3
+     ],
+     [
+      803.7,
+      1239.1
+     ],
+     [
+      309.9,
+      1273.7
+     ]
+    ]
+   }
+  ]
  }
 }

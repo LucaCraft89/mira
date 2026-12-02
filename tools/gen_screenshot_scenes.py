@@ -83,6 +83,12 @@ def main():
         {"text": "WIFI:T:WPA;S:Cafe Mira;P:mira-guest-2026;;", "format": "QRCode", "corners": p1},
         {"text": "https://example.com/menu", "format": "QRCode", "corners": p2},
     ]}
+    # 3: a deceptive link on a poster-like green backdrop (shows the link-safety warnings)
+    bad = "http://mybank.com@verify-login.example.net/secure"
+    img = backdrop(3, ((30, 62, 52), (18, 34, 30)))
+    p3 = card(img, bad, (540, 1010), 15.0, -4)
+    img.convert("RGB").save(OUT / "scene_phish.jpg", quality=88)
+    scenes["scene_phish"] = {"codes": [{"text": bad, "format": "QRCode", "corners": p3}]}
     (OUT / "scenes.json").write_text(json.dumps(scenes, indent=1))
     print("wrote", sorted(p.name for p in OUT.iterdir()))
 
