@@ -28,7 +28,8 @@
 **Scan**
 * Live overlay with a crosshair: aim at one of several codes, or tap it
 * QR, Micro QR, Data Matrix, Aztec, PDF417, EAN/UPC, Code 39/93/128, ITF, Codabar and more
-* Scan from a photo: pick an image and tap any code in it
+* **Batch mode**: collect many codes in one go, review them as a list, then copy, share or export as CSV
+* Scan from a photo: pick an image and tap any code in it (or share an image to Mira)
 * Flash, camera switch, pinch to zoom, tap to focus, auto-zoom for small codes
 
 **Act safely**
@@ -38,10 +39,10 @@
 
 **History, kept private**
 * Encrypted on the device, behind your fingerprint, face or screen lock; the key lives in the Android Keystore
-* Search, pin, rename, notes; password-protected export and import
+* Search, pin, rename, notes; password-protected export and import, or a plain CSV for spreadsheets
 
 **Create**
-* QR codes for links, text, Wi-Fi, contacts, email, SMS and phone numbers
+* QR codes for links, text, Wi-Fi, contacts, email, SMS, phone numbers, locations, calendar events, SEPA payments (GiroCode) and crypto addresses
 * Style editor (colours, gradients, dot and eye shapes, centre logo) with a **scannability check** that tells you if the result will not scan reliably
 * Export PNG or SVG; share any text to Mira to show it as a full-screen QR code
 

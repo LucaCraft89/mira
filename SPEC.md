@@ -111,6 +111,9 @@ Show the registrable domain (eTLD+1) large and the full URL small. Use warning c
 
 The public suffix list is bundled offline and updated with app releases.
 
+### Batch mode
+A **Single | Batch** switch under the toolbar. In batch mode the dock is replaced by a tray (count, last code, "View list", "Exit") and every code that has been in view for 400 ms (no gap over 500 ms, so one misread frame is never taken) is added to an in-memory list in scan order. A code that stays in view is taken once; with "Count repeats" on, one that left for 1.5 s and returns is counted again. One-time-password and passkey codes are never listed. Each new code is also written to the encrypted history, which is the only place a batch survives the app being killed. The list screen offers copy, share, CSV (`content,type,format,count,first_scanned_utc`, same formula guard as the history CSV) and clear; leaving batch mode with a non-empty list asks first.
+
 ---
 
 ## 4. History
@@ -123,12 +126,16 @@ The public suffix list is bundled offline and updated with app releases.
 - **Retention:** kept forever; swipe to delete, "Clear all" with confirmation.
 - **Features:** full-text search (FTS4), pin/favourite (pinned on top), rename + notes, grouped by day.
 - **Export/import:** JSON via SAF, **password-encrypted** (AES-GCM; key via PBKDF2-HMAC-SHA256, ≥ 600k iterations; random salt and nonce; versioned header). Plain export is offered only behind an explicit "unencrypted, contains Wi-Fi passwords" warning.
+- **CSV export** for spreadsheets (UTF-8 with BOM, RFC 4180). Unencrypted, so it sits behind the same warning as the plain JSON export. Cells starting with `= + - @` are prefixed with an apostrophe so a spreadsheet never runs scanned text as a formula. Not importable.
 - Detail view: content, type, date, actions (same as dock), "Show as QR".
 
 ---
 
 ## 5. Create
-Types: URL, text, Wi-Fi (SSID / password / WPA2-WPA3-WEP-none / hidden), contact (vCard), email, SMS, phone.
+Types: URL, text, Wi-Fi (SSID / password / WPA2-WPA3-WEP-none / hidden), contact (vCard), email, SMS, phone, location
+(`geo:`), calendar event (`VEVENT`, floating local time), SEPA payment (EPC / GiroCode v002, IBAN checksum checked) and
+crypto (BIP21-style URI; Ethereum address only, because its amount unit is wei). Every payload is read back by the
+scanner's own parser in the unit tests.
 
 ### Style editor (full)
 - Foreground/background colour (Material You presets + custom picker), gradients

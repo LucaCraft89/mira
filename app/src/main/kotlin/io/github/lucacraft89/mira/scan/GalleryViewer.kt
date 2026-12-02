@@ -64,7 +64,9 @@ fun GalleryViewer(
     ) {
         Image(
             bitmap = bitmap,
-            contentDescription = null,
+            contentDescription = androidx.compose.ui.res.pluralStringResource(
+                io.github.lucacraft89.mira.R.plurals.cd_gallery_image, mapped.size, mapped.size,
+            ),
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(),
         )

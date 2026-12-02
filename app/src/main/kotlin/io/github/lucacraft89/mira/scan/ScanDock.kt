@@ -52,7 +52,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -109,7 +111,11 @@ fun ScanDock(
                         menuOpen = true
                     })
                 }
-                .semantics { customActions = listOf(CustomAccessibilityAction(moreLabel) { menuOpen = true; true }) },
+                .semantics {
+                    customActions = listOf(CustomAccessibilityAction(moreLabel) { menuOpen = true; true })
+                    // A screen reader announces a newly docked code instead of leaving the user to search for it.
+                    liveRegion = LiveRegionMode.Polite
+                },
         ) {
             AnimatedContent(
                 targetState = model,

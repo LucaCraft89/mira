@@ -1,0 +1,50 @@
+name: Release smoke test
+
+# The minified release APK has never been exercised by the unit tests, which run against the debug build. This job
+# installs it on an emulator and drives the entry points that rely on R8 keep rules, and also runs the history
+# store's instrumented tests (real Room + SQLCipher + Keystore). Slower than CI (an emulator boots), so it runs on
+# pushes to main and on demand, not on every branch push.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build the release APK
+        run: ./gradlew :app:assembleRelease
+
+      - name: Smoke test on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            bash tools/ci-release-smoke.sh
+            ./gradlew :core:data:connectedDebugAndroidTest
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-smoke
+          path: smoke-out/
+          if-no-files-found: ignore

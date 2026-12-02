@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cd_gallery_image">
+        <item quantity="one">Immagine scelta con %d codice. Tocca il contorno per selezionarlo</item>
+        <item quantity="other">Immagine scelta con %d codici. Tocca un contorno per selezionarne uno</item>
+        <item quantity="many">Immagine scelta con %d codici. Tocca un contorno per selezionarne uno</item>
+    </plurals>
+</resources>

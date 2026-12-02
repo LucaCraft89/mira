@@ -24,4 +24,10 @@ Things that cannot be proven by unit tests, and what is known. Device used so fa
 * **Wi-Fi connect** (`ACTION_WIFI_ADD_NETWORKS`) on different OEMs; contact/calendar/phone/map intents.
 * **Share-in** (text and image), Quick Settings tile, launcher shortcuts.
 * **Landscape and large screens**, the front camera (no inertial support there), 60 fps (not offered on the test phone).
-* Italian strings: written by the developer assistant, not reviewed by a native speaker.
+* **Batch mode** (new): the Single/Batch switch, the tray, the review list, CSV export through the file picker, leaving
+  batch mode with a non-empty list, and how it behaves with several codes in view and with a still phone.
+* **New Create types** (new): location, event (date and time pickers), SEPA payment and crypto. Scan each result with
+  Mira itself and with a banking / wallet / maps / calendar app.
+* **History CSV export** (new): open the file in a spreadsheet app.
+* **TalkBack** (new): a docked code is announced; the batch tray announces each new code.
+* Italian strings: reviewed by the developer.

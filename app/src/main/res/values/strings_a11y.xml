@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cd_gallery_image">
+        <item quantity="one">Picked image with %d code. Tap the outline to select it</item>
+        <item quantity="other">Picked image with %d codes. Tap an outline to select one</item>
+    </plurals>
+</resources>
