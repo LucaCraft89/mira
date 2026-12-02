@@ -112,4 +112,7 @@
     <string name="history_import_corrupt">Questo file non è un backup valido di Mira oppure è danneggiato. Non è stato importato nulla.</string>
     <string name="history_import_unreadable">Impossibile leggere il file</string>
     <string name="history_working">Un momento…</string>
+    <string name="history_export_csv">Esporta come CSV</string>
+    <string name="history_export_csv_summary">Per i fogli di calcolo. Non protetto, contiene le password Wi-Fi</string>
+    <string name="history_export_csv_done">CSV esportato senza cifratura. Conserva il file con cura</string>
 </resources>

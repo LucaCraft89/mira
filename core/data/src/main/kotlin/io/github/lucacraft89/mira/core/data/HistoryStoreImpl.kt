@@ -396,6 +396,12 @@ class HistoryStoreImpl internal constructor(
         withContext(io) { out.write(bytes); out.flush() }
     }
 
+    override suspend fun exportCsv(out: OutputStream) {
+        val entries = requireDao().all().map { it.toEntry() }.sortedWith(compareByDescending<HistoryEntry> { it.pinned }.thenByDescending { it.lastSeenMs })
+        val bytes = HistoryCsv.encode(entries)
+        withContext(io) { out.write(bytes); out.flush() }
+    }
+
     override suspend fun import(input: InputStream, password: CharArray?): ImportResult {
         val dao = requireDao()
         val data = withContext(io) { readBounded(input) } ?: return ImportResult.Corrupt

@@ -93,6 +93,9 @@ interface HistoryStore {
     /** Plain JSON: UI must show the "unencrypted, contains Wi-Fi passwords" warning first. */
     suspend fun exportPlain(out: OutputStream)
 
+    /** Plain CSV for spreadsheets ([HistoryCsv]): same warning as [exportPlain] applies. Not importable. */
+    suspend fun exportCsv(out: OutputStream)
+
     /** Auto-detects encrypted vs plain; [password] only needed for encrypted files. */
     suspend fun import(input: InputStream, password: CharArray?): ImportResult
 }

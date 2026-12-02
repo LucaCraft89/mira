@@ -112,4 +112,7 @@
     <string name="history_import_corrupt">This file isn’t a valid Mira backup, or it is damaged. Nothing was imported.</string>
     <string name="history_import_unreadable">Couldn’t read that file</string>
     <string name="history_working">Working…</string>
+    <string name="history_export_csv">Export as CSV</string>
+    <string name="history_export_csv_summary">For spreadsheets. Not protected, contains Wi-Fi passwords</string>
+    <string name="history_export_csv_done">CSV exported. It is unencrypted, keep the file safe</string>
 </resources>

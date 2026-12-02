@@ -43,12 +43,12 @@ sealed interface TransferUi {
     data object AskExportPassword : TransferUi
 
     /** "Unencrypted, contains Wi-Fi passwords" warning dialog. */
-    data object AskPlainWarning : TransferUi
+    data class AskPlainWarning(val csv: Boolean = false) : TransferUi
 
     /** The UI should launch the system "create document" picker now, then report back. */
-    data class LaunchExportPicker(val plain: Boolean) : TransferUi
+    data class LaunchExportPicker(val plain: Boolean, val csv: Boolean = false) : TransferUi
 
-    data class AwaitingExportTarget(val plain: Boolean) : TransferUi
+    data class AwaitingExportTarget(val plain: Boolean, val csv: Boolean = false) : TransferUi
 
     /** The UI should launch the system "open document" picker now. */
     data object LaunchImportPicker : TransferUi
@@ -62,7 +62,7 @@ sealed interface TransferUi {
 
 /** One-shot outcomes, shown as snackbar / result dialog. */
 sealed interface TransferEvent {
-    data class ExportDone(val plain: Boolean) : TransferEvent
+    data class ExportDone(val plain: Boolean, val csv: Boolean = false) : TransferEvent
     data object ExportFailed : TransferEvent
     data class ImportFinished(val result: ImportResult) : TransferEvent
 
@@ -97,7 +97,13 @@ class HistoryTransferViewModel(
 
     fun startExportPlain() {
         if (isBusy()) return
-        _ui.value = TransferUi.AskPlainWarning
+        _ui.value = TransferUi.AskPlainWarning()
+    }
+
+    /** CSV for spreadsheets: unencrypted, so it goes through the same warning as the plain JSON export. */
+    fun startExportCsv() {
+        if (isBusy()) return
+        _ui.value = TransferUi.AskPlainWarning(csv = true)
     }
 
     /** Returns the validation issue (dialog stays open) or null when accepted. */
@@ -111,19 +117,20 @@ class HistoryTransferViewModel(
 
     fun confirmPlainExport() {
         wipeExportPassword()
-        _ui.value = TransferUi.LaunchExportPicker(plain = true)
+        val csv = (_ui.value as? TransferUi.AskPlainWarning)?.csv == true
+        _ui.value = TransferUi.LaunchExportPicker(plain = true, csv = csv)
     }
 
     /** Called by the UI right after it launched the picker, so a rotation does not launch it twice. */
     fun onExportPickerLaunched() {
         val s = _ui.value
-        if (s is TransferUi.LaunchExportPicker) _ui.value = TransferUi.AwaitingExportTarget(s.plain)
+        if (s is TransferUi.LaunchExportPicker) _ui.value = TransferUi.AwaitingExportTarget(s.plain, s.csv)
     }
 
     /** [uri] null = the user backed out of the picker. */
     fun onExportTarget(uri: String?) {
-        val plain = (_ui.value as? TransferUi.AwaitingExportTarget)?.plain
-            ?: (_ui.value as? TransferUi.LaunchExportPicker)?.plain
+        val (plain, csv) = (_ui.value as? TransferUi.AwaitingExportTarget)?.let { it.plain to it.csv }
+            ?: (_ui.value as? TransferUi.LaunchExportPicker)?.let { it.plain to it.csv }
             ?: return
         if (uri == null) {
             wipeExportPassword()
@@ -139,7 +146,8 @@ class HistoryTransferViewModel(
                 if (out == null) false
                 else {
                     out.use {
-                        if (plain) store.exportPlain(it)
+                        if (csv) store.exportCsv(it)
+                        else if (plain) store.exportPlain(it)
                         else store.exportEncrypted(password ?: error("no password"), it)
                     }
                     true
@@ -152,7 +160,7 @@ class HistoryTransferViewModel(
                 password?.fill('\u0000')
             }
             _ui.value = TransferUi.Idle
-            _events.trySend(if (ok) TransferEvent.ExportDone(plain) else TransferEvent.ExportFailed)
+            _events.trySend(if (ok) TransferEvent.ExportDone(plain, csv) else TransferEvent.ExportFailed)
         }
     }
 

@@ -378,6 +378,7 @@ class HistoryLogicTest {
         val d = LocalDate.of(2026, 12, 1)
         assertEquals("mira-history-2026-12-01.mira", TransferNames.exportFileName(plain = false, date = d))
         assertEquals("mira-history-2026-12-01.json", TransferNames.exportFileName(plain = true, date = d))
+        assertEquals("mira-history-2026-12-01.csv", TransferNames.csvFileName(d))
     }
 
     @Test

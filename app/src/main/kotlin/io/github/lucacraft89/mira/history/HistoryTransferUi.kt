@@ -49,6 +49,7 @@ import java.time.LocalDate
 class HistoryTransferActions(
     val exportEncrypted: () -> Unit,
     val exportPlain: () -> Unit,
+    val exportCsv: () -> Unit,
     val import: () -> Unit,
     /** True while a dialog is open or a transfer is running; disable the buttons. */
     val busy: Boolean,
@@ -80,6 +81,9 @@ fun rememberHistoryTransfer(viewModel: HistoryTransferViewModel, onMessage: (Str
     val createPlain = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(TransferNames.MIME_PLAIN),
     ) { uri -> viewModel.onExportTarget(uri?.toString()) }
+    val createCsv = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(TransferNames.MIME_CSV),
+    ) { uri -> viewModel.onExportTarget(uri?.toString()) }
     val openDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> viewModel.onImportSource(uri?.toString()) }
@@ -88,8 +92,12 @@ fun rememberHistoryTransfer(viewModel: HistoryTransferViewModel, onMessage: (Str
         when (val s = ui) {
             is TransferUi.LaunchExportPicker -> {
                 viewModel.onExportPickerLaunched()
-                val name = TransferNames.exportFileName(s.plain, LocalDate.now())
-                if (s.plain) createPlain.launch(name) else createEncrypted.launch(name)
+                if (s.csv) {
+                    createCsv.launch(TransferNames.csvFileName(LocalDate.now()))
+                } else {
+                    val name = TransferNames.exportFileName(s.plain, LocalDate.now())
+                    if (s.plain) createPlain.launch(name) else createEncrypted.launch(name)
+                }
             }
             TransferUi.LaunchImportPicker -> {
                 viewModel.onImportPickerLaunched()
@@ -103,7 +111,15 @@ fun rememberHistoryTransfer(viewModel: HistoryTransferViewModel, onMessage: (Str
         viewModel.events.collect { event ->
             when (event) {
                 is TransferEvent.ExportDone ->
-                    latestMessage(resources.getString(if (event.plain) R.string.history_export_plain_done else R.string.history_export_done))
+                    latestMessage(
+                        resources.getString(
+                            when {
+                                event.csv -> R.string.history_export_csv_done
+                                event.plain -> R.string.history_export_plain_done
+                                else -> R.string.history_export_done
+                            },
+                        ),
+                    )
                 TransferEvent.ExportFailed -> latestMessage(resources.getString(R.string.history_export_failed))
                 TransferEvent.ImportUnreadable -> latestMessage(resources.getString(R.string.history_import_unreadable))
                 is TransferEvent.ImportFinished -> importResult = event.result
@@ -116,7 +132,7 @@ fun rememberHistoryTransfer(viewModel: HistoryTransferViewModel, onMessage: (Str
             onConfirm = { pw, confirm -> viewModel.confirmExportPassword(pw, confirm) },
             onDismiss = viewModel::dismiss,
         )
-        TransferUi.AskPlainWarning -> PlainExportWarningDialog(
+        is TransferUi.AskPlainWarning -> PlainExportWarningDialog(
             onConfirm = viewModel::confirmPlainExport,
             onDismiss = viewModel::dismiss,
         )
@@ -133,6 +149,7 @@ fun rememberHistoryTransfer(viewModel: HistoryTransferViewModel, onMessage: (Str
     return HistoryTransferActions(
         exportEncrypted = viewModel::startExport,
         exportPlain = viewModel::startExportPlain,
+        exportCsv = viewModel::startExportCsv,
         import = viewModel::startImport,
         busy = ui != TransferUi.Idle,
     )
@@ -170,6 +187,13 @@ fun HistoryTransferSection(
             summary = stringResource(R.string.history_export_plain_summary),
             enabled = !actions.busy,
             onClick = actions.exportPlain,
+        )
+        TransferRow(
+            icon = HistoryIcons.Upload,
+            title = stringResource(R.string.history_export_csv),
+            summary = stringResource(R.string.history_export_csv_summary),
+            enabled = !actions.busy,
+            onClick = actions.exportCsv,
         )
         TransferRow(
             icon = HistoryIcons.Download,

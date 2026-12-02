@@ -249,6 +249,9 @@ object PasswordPolicy {
 object TransferNames {
     const val MIME_ENCRYPTED = "application/octet-stream"
     const val MIME_PLAIN = "application/json"
+    const val MIME_CSV = "text/csv"
+
+    fun csvFileName(date: LocalDate): String = "mira-history-$date.csv"
 
     fun exportFileName(plain: Boolean, date: LocalDate): String =
         "mira-history-$date" + if (plain) ".json" else ".mira"

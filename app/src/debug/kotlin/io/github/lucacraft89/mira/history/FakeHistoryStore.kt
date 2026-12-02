@@ -168,6 +168,12 @@ class FakeHistoryStore(
         write(out, PLAIN_HEADER, null)
     }
 
+    override suspend fun exportCsv(out: OutputStream) {
+        requireUnlocked()
+        out.write(io.github.lucacraft89.mira.core.data.HistoryCsv.encode(all.value))
+        out.flush()
+    }
+
     private fun write(out: OutputStream, header: String, passwordLine: String?) {
         val lines = ArrayList<String>()
         lines += header
