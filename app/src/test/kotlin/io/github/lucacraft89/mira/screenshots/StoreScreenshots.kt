@@ -73,9 +73,10 @@ abstract class StoreScreenshotsBase(private val locale: String) {
     }
 
     private fun capture(name: String, content: @Composable () -> Unit) {
-        rule.setContent { MiraTheme { content() } }
-        // Screens contain endless animations (overlay spring, crosshair): drive the clock by hand instead of waiting for idle.
+        // Screens contain endless animations (overlay spring, crosshair): drive the clock by hand instead of waiting for
+        // idle. This must be set before setContent, which itself waits for idle.
         rule.mainClock.autoAdvance = false
+        rule.setContent { MiraTheme { content() } }
         rule.mainClock.advanceTimeBy(2000)
         val dir = File(System.getProperty("mira.screenshots.out")!!, "$locale/images/phoneScreenshots").also { it.mkdirs() }
         rule.onRoot().captureRoboImage(File(dir, name).path)
