@@ -10,6 +10,7 @@ import com.google.zxing.client.result.SMSParsedResult
 import com.google.zxing.client.result.TelParsedResult
 import com.google.zxing.client.result.WifiParsedResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -93,5 +94,54 @@ class PayloadsTest {
         assertEquals("https://example.com/a", Payloads.url("  example.com/a "))
         assertEquals("http://x.org", Payloads.url("http://x.org"))
         assertEquals("mailto:a@b.c", Payloads.url("mailto:a@b.c"))
+    }
+
+    // ---- location, event, payments ---------------------------------------------------------------
+
+    @Test fun coordinatesAreTrimmedAndLocaleIndependent() {
+        assertEquals("45.5", Payloads.coordinate(45.5))
+        assertEquals("-0.000001", Payloads.coordinate(-0.000001))
+        assertEquals("0", Payloads.coordinate(-0.0000001))
+        assertEquals("12.345679", Payloads.coordinate(12.3456789))
+        assertEquals("geo:48.8584,2.2945", Payloads.geo(48.8584, 2.2945))
+        assertEquals("geo:0,0?q=1,2(Eiffel%20Tower)", Payloads.geo(1.0, 2.0, " Eiffel Tower "))
+    }
+
+    @Test fun ibanChecksum() {
+        assertTrue(Payloads.ibanValid("DE89 3704 0044 0532 0130 00"))
+        assertTrue(Payloads.ibanValid("gb82west12345698765432"))
+        assertFalse(Payloads.ibanValid("DE89 3704 0044 0532 0130 01"))
+        assertFalse(Payloads.ibanValid("1234"))
+        assertFalse(Payloads.ibanValid("DE8937040044053201300!"))
+    }
+
+    @Test fun epcLayout() {
+        val t = Payloads.epc("  Max  ", "de89 3704 0044 0532 0130 00", 5L, "a\n  b", "ABCDDEFF")
+        assertEquals(
+            "BCD\n002\n1\nSCT\nABCDDEFF\nMax\nDE89370400440532013000\nEUR0.05\n\n\na b",
+            t,
+        )
+        assertEquals("BCD\n002\n1\nSCT\n\nMax\nDE89370400440532013000", Payloads.epc("Max", "DE89370400440532013000"))
+        assertEquals(70, Payloads.epc("x".repeat(100), "DE89370400440532013000").lines()[5].length)
+    }
+
+    @Test fun cryptoParams() {
+        assertEquals("bitcoin:abc?amount=1.5&label=A%20B", Payloads.crypto(CryptoCoin.BITCOIN, " abc ", "1.5", "A B"))
+        assertEquals("litecoin:abc", Payloads.crypto(CryptoCoin.LITECOIN, "abc"))
+        assertEquals("ethereum:0xabc?label=x", Payloads.crypto(CryptoCoin.ETHEREUM, "0xabc", "2", "x"))
+    }
+
+    @Test fun eventLayoutIsDeterministicWithFixedStampAndUid() {
+        val t = Payloads.event(
+            EventData("Hi", java.time.LocalDate.of(2026, 3, 4), java.time.LocalTime.of(9, 5)),
+            stamp = java.time.Instant.parse("2026-01-01T00:00:00Z"), uid = "u1",
+        )
+        assertEquals(
+            listOf(
+                "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mira//QR//EN", "BEGIN:VEVENT", "UID:u1",
+                "DTSTAMP:20260101T000000Z", "DTSTART:20260304T090500", "SUMMARY:Hi", "END:VEVENT", "END:VCALENDAR",
+            ).joinToString("\r\n"),
+            t,
+        )
     }
 }

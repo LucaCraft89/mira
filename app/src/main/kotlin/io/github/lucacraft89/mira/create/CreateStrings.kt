@@ -19,6 +19,19 @@ internal fun CreateType.stringRes(): Int = when (this) {
     CreateType.EMAIL -> R.string.create_type_email
     CreateType.SMS -> R.string.create_type_sms
     CreateType.PHONE -> R.string.create_type_phone
+    CreateType.LOCATION -> R.string.create_type_location
+    CreateType.EVENT -> R.string.create_type_event
+    CreateType.SEPA -> R.string.create_type_sepa
+    CreateType.CRYPTO -> R.string.create_type_crypto
+}
+
+@StringRes
+internal fun io.github.lucacraft89.mira.core.qrgen.CryptoCoin.stringRes(): Int = when (this) {
+    io.github.lucacraft89.mira.core.qrgen.CryptoCoin.BITCOIN -> R.string.create_coin_bitcoin
+    io.github.lucacraft89.mira.core.qrgen.CryptoCoin.LITECOIN -> R.string.create_coin_litecoin
+    io.github.lucacraft89.mira.core.qrgen.CryptoCoin.BITCOIN_CASH -> R.string.create_coin_bitcoin_cash
+    io.github.lucacraft89.mira.core.qrgen.CryptoCoin.DOGECOIN -> R.string.create_coin_dogecoin
+    io.github.lucacraft89.mira.core.qrgen.CryptoCoin.ETHEREUM -> R.string.create_coin_ethereum
 }
 
 @StringRes
@@ -28,6 +41,13 @@ internal fun FormErrorKind.stringRes(): Int = when (this) {
     FormErrorKind.INVALID_EMAIL -> R.string.create_err_email
     FormErrorKind.INVALID_PHONE -> R.string.create_err_phone
     FormErrorKind.WPA_PASSWORD_LENGTH -> R.string.create_err_wpa_length
+    FormErrorKind.INVALID_LATITUDE -> R.string.create_err_latitude
+    FormErrorKind.INVALID_LONGITUDE -> R.string.create_err_longitude
+    FormErrorKind.END_BEFORE_START -> R.string.create_err_end_before_start
+    FormErrorKind.INVALID_IBAN -> R.string.create_err_iban
+    FormErrorKind.INVALID_BIC -> R.string.create_err_bic
+    FormErrorKind.INVALID_AMOUNT -> R.string.create_err_amount
+    FormErrorKind.INVALID_ADDRESS -> R.string.create_err_address
 }
 
 @StringRes

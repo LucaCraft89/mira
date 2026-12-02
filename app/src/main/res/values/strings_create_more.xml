@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="create_type_location">Location</string>
+    <string name="create_type_event">Event</string>
+    <string name="create_type_sepa">SEPA payment</string>
+    <string name="create_type_crypto">Crypto</string>
+
+    <string name="create_f_latitude">Latitude</string>
+    <string name="create_f_longitude">Longitude</string>
+    <string name="create_f_place_name">Place name (optional)</string>
+    <string name="create_f_location_hint">Tip: in a map app, long-press a spot to see its coordinates.</string>
+
+    <string name="create_f_event_title">Title</string>
+    <string name="create_f_all_day">All day</string>
+    <string name="create_f_starts">Starts</string>
+    <string name="create_f_ends">Ends (optional)</string>
+    <string name="create_f_pick_date">Pick a date</string>
+    <string name="create_f_pick_time">Pick a time</string>
+    <string name="create_f_clear">Clear</string>
+    <string name="create_f_event_location">Location (optional)</string>
+    <string name="create_f_description">Description (optional)</string>
+
+    <string name="create_f_beneficiary">Beneficiary name</string>
+    <string name="create_f_iban">IBAN</string>
+    <string name="create_f_amount_eur">Amount in EUR (optional)</string>
+    <string name="create_f_remittance">Payment reference (optional)</string>
+    <string name="create_f_bic">BIC (optional)</string>
+
+    <string name="create_f_coin">Coin</string>
+    <string name="create_f_address">Wallet address</string>
+    <string name="create_f_amount_coin">Amount (optional)</string>
+    <string name="create_f_label">Label (optional)</string>
+    <string name="create_coin_bitcoin">Bitcoin</string>
+    <string name="create_coin_litecoin">Litecoin</string>
+    <string name="create_coin_bitcoin_cash">Bitcoin Cash</string>
+    <string name="create_coin_dogecoin">Dogecoin</string>
+    <string name="create_coin_ethereum">Ethereum</string>
+
+    <string name="create_err_latitude">Latitude is a number from -90 to 90</string>
+    <string name="create_err_longitude">Longitude is a number from -180 to 180</string>
+    <string name="create_err_end_before_start">The end must be after the start</string>
+    <string name="create_err_iban">This IBAN is not valid. Check it for typos</string>
+    <string name="create_err_bic">A BIC has 8 or 11 letters and digits</string>
+    <string name="create_err_amount">Enter a valid amount</string>
+    <string name="create_err_address">This address does not look valid for the chosen coin</string>
+</resources>

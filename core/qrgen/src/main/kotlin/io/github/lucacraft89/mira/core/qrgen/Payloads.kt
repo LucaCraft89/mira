@@ -21,6 +21,28 @@ data class Contact(
     val note: String = "",
 )
 
+/** Calendar event for a `VEVENT` payload. A null [startTime] means an all-day event ([endDate] is then inclusive). */
+data class EventData(
+    val summary: String,
+    val startDate: java.time.LocalDate,
+    val startTime: java.time.LocalTime? = null,
+    val endDate: java.time.LocalDate = startDate,
+    val endTime: java.time.LocalTime? = null,
+    val location: String = "",
+    val description: String = "",
+)
+
+/** Coins the creator can build a payment URI for. Only [supportsAmount] coins use the BIP21 `amount` unit (whole coins). */
+enum class CryptoCoin(val scheme: String, val supportsAmount: Boolean) {
+    BITCOIN("bitcoin", true),
+    LITECOIN("litecoin", true),
+    BITCOIN_CASH("bitcoincash", true),
+    DOGECOIN("dogecoin", true),
+
+    /** ERC-681 `value` is in wei, so Mira offers the address only and lets the payer type the amount. */
+    ETHEREUM("ethereum", false),
+}
+
 /** Pure string builders for the supported QR content types. */
 object Payloads {
 
@@ -122,4 +144,100 @@ object Payloads {
     }
 
     fun tel(number: String): String = "tel:" + number.filter { it in '0'..'9' || it == '+' || it == '*' || it == '#' }
+
+    // ---- location, event, payments -----------------------------------------------------------
+
+    /** Decimal degrees with at most 6 places (about 10 cm) and no trailing zeros, always with a dot. */
+    fun coordinate(value: Double): String {
+        val s = java.math.BigDecimal(value).setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+        return if (s == "-0") "0" else s
+    }
+
+    /**
+     * `geo:lat,lon`. A [label] uses the common `geo:0,0?q=lat,lon(label)` form, which map apps show as a named pin.
+     */
+    fun geo(latitude: Double, longitude: Double, label: String = ""): String {
+        val lat = coordinate(latitude)
+        val lon = coordinate(longitude)
+        val l = label.trim()
+        return if (l.isEmpty()) "geo:$lat,$lon" else "geo:0,0?q=$lat,$lon(${percentEncode(l)})"
+    }
+
+    /** iCalendar text-value escaping: backslash, semicolon, comma and newlines. */
+    fun escapeIcs(value: String): String = escapeVCard(value)
+
+    /**
+     * A `VCALENDAR` with one `VEVENT`, CRLF line endings. Timed events are written as floating local time (no zone), so
+     * the scanning phone shows the same wall-clock time that was typed. All-day events use `VALUE=DATE` with the
+     * exclusive end date iCalendar requires.
+     */
+    fun event(e: EventData, stamp: java.time.Instant = java.time.Instant.now(), uid: String = java.util.UUID.randomUUID().toString()): String {
+        val date = java.time.format.DateTimeFormatter.BASIC_ISO_DATE
+        val dt = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", java.util.Locale.ROOT)
+        val lines = ArrayList<String>()
+        lines += "BEGIN:VCALENDAR"
+        lines += "VERSION:2.0"
+        lines += "PRODID:-//Mira//QR//EN"
+        lines += "BEGIN:VEVENT"
+        lines += "UID:$uid"
+        lines += "DTSTAMP:" + java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'", java.util.Locale.ROOT)
+            .format(stamp.atOffset(java.time.ZoneOffset.UTC))
+        if (e.startTime == null) {
+            val lastDay = if (e.endDate.isBefore(e.startDate)) e.startDate else e.endDate
+            lines += "DTSTART;VALUE=DATE:" + date.format(e.startDate)
+            lines += "DTEND;VALUE=DATE:" + date.format(lastDay.plusDays(1))
+        } else {
+            val start = e.startDate.atTime(e.startTime)
+            lines += "DTSTART:" + dt.format(start)
+            val end = e.endTime?.let { e.endDate.atTime(it) }
+            if (end != null && end.isAfter(start)) lines += "DTEND:" + dt.format(end)
+        }
+        lines += "SUMMARY:${escapeIcs(e.summary.trim())}"
+        if (e.location.isNotBlank()) lines += "LOCATION:${escapeIcs(e.location.trim())}"
+        if (e.description.isNotBlank()) lines += "DESCRIPTION:${escapeIcs(e.description.trim())}"
+        lines += "END:VEVENT"
+        lines += "END:VCALENDAR"
+        return lines.joinToString("\r\n")
+    }
+
+    /** ISO 13616 check: the IBAN with its first four characters moved to the end must be 1 modulo 97. */
+    fun ibanValid(iban: String): Boolean {
+        val s = iban.filter { !it.isWhitespace() }.uppercase()
+        if (s.length !in 15..34 || !s.all { it in 'A'..'Z' || it in '0'..'9' }) return false
+        if (!(s[0] in 'A'..'Z' && s[1] in 'A'..'Z' && s[2] in '0'..'9' && s[3] in '0'..'9')) return false
+        var rem = 0
+        for (c in s.substring(4) + s.substring(0, 4)) {
+            val v = if (c in '0'..'9') c - '0' else c - 'A' + 10
+            rem = if (v < 10) (rem * 10 + v) % 97 else (rem * 100 + v) % 97
+        }
+        return rem == 1
+    }
+
+    /**
+     * EPC / "GiroCode" SEPA credit transfer (version 002, UTF-8). [amountCents] is optional; the payer's banking app
+     * then asks for it. Only the unstructured [remittance] text is supported (it excludes a structured reference).
+     */
+    fun epc(name: String, iban: String, amountCents: Long? = null, remittance: String = "", bic: String = ""): String {
+        val lines = listOf(
+            "BCD", "002", "1", "SCT",
+            bic.filter { !it.isWhitespace() }.uppercase(),
+            name.trim().take(70),
+            iban.filter { !it.isWhitespace() }.uppercase(),
+            amountCents?.let { "EUR%d.%02d".format(java.util.Locale.ROOT, it / 100, it % 100) }.orEmpty(),
+            "", "",
+            remittance.trim().replace(Regex("\\s+"), " ").take(140),
+        )
+        return lines.dropLastWhile { it.isEmpty() }.joinToString("\n")
+    }
+
+    /** BIP21-style `scheme:address?amount=..&label=..&message=..`. [amount] is a decimal string in whole coins. */
+    fun crypto(coin: CryptoCoin, address: String, amount: String = "", label: String = "", message: String = ""): String {
+        val sb = StringBuilder(coin.scheme).append(':').append(address.trim())
+        val params = ArrayList<String>()
+        if (coin.supportsAmount && amount.isNotBlank()) params += "amount=" + amount.trim()
+        if (label.isNotBlank()) params += "label=" + percentEncode(label.trim())
+        if (message.isNotBlank()) params += "message=" + percentEncode(message.trim())
+        if (params.isNotEmpty()) sb.append('?').append(params.joinToString("&"))
+        return sb.toString()
+    }
 }

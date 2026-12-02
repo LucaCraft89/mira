@@ -14,6 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,7 +24,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.lucacraft89.mira.R
+import io.github.lucacraft89.mira.core.qrgen.CryptoCoin
 import io.github.lucacraft89.mira.core.qrgen.WifiAuth
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalContext
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /** Type chips. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -133,6 +141,95 @@ fun FormEditor(
                 form.phone, { onForm(form.copy(phone = it)) }, R.string.create_f_number,
                 errors[FormField.PHONE], keyboard = KeyboardType.Phone,
             )
+            CreateType.LOCATION -> {
+                Field(
+                    form.geoLatitude, { onForm(form.copy(geoLatitude = it)) }, R.string.create_f_latitude,
+                    errors[FormField.GEO_LATITUDE], keyboard = KeyboardType.Decimal, caps = KeyboardCapitalization.None,
+                )
+                Field(
+                    form.geoLongitude, { onForm(form.copy(geoLongitude = it)) }, R.string.create_f_longitude,
+                    errors[FormField.GEO_LONGITUDE], keyboard = KeyboardType.Decimal, caps = KeyboardCapitalization.None,
+                )
+                Field(form.geoLabel, { onForm(form.copy(geoLabel = it)) }, R.string.create_f_place_name, null)
+                Text(
+                    stringResource(R.string.create_f_location_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            CreateType.EVENT -> {
+                Field(
+                    form.eventTitle, { onForm(form.copy(eventTitle = it)) }, R.string.create_f_event_title,
+                    errors[FormField.EVENT_TITLE], caps = KeyboardCapitalization.Sentences,
+                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.create_f_all_day), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Switch(form.eventAllDay, { onForm(form.copy(eventAllDay = it)) })
+                }
+                DateTimeRow(
+                    label = R.string.create_f_starts,
+                    date = form.eventStartDate, time = form.eventStartTime, showTime = !form.eventAllDay,
+                    error = errors[FormField.EVENT_START],
+                    onDate = { onForm(form.copy(eventStartDate = it)) },
+                    onTime = { onForm(form.copy(eventStartTime = it)) },
+                )
+                DateTimeRow(
+                    label = R.string.create_f_ends,
+                    date = form.eventEndDate, time = form.eventEndTime, showTime = !form.eventAllDay,
+                    error = errors[FormField.EVENT_END],
+                    onDate = { onForm(form.copy(eventEndDate = it)) },
+                    onTime = { onForm(form.copy(eventEndTime = it)) },
+                    initialDate = form.eventStartDate,
+                )
+                Field(form.eventLocation, { onForm(form.copy(eventLocation = it)) }, R.string.create_f_event_location, null)
+                Field(
+                    form.eventDescription, { onForm(form.copy(eventDescription = it)) }, R.string.create_f_description, null,
+                    singleLine = false, minLines = 2,
+                )
+            }
+            CreateType.SEPA -> {
+                Field(
+                    form.sepaName, { onForm(form.copy(sepaName = it)) }, R.string.create_f_beneficiary,
+                    errors[FormField.SEPA_NAME], caps = KeyboardCapitalization.Words,
+                )
+                Field(
+                    form.sepaIban, { onForm(form.copy(sepaIban = it)) }, R.string.create_f_iban,
+                    errors[FormField.SEPA_IBAN], caps = KeyboardCapitalization.Characters,
+                )
+                Field(
+                    form.sepaAmount, { onForm(form.copy(sepaAmount = it)) }, R.string.create_f_amount_eur,
+                    errors[FormField.SEPA_AMOUNT], keyboard = KeyboardType.Decimal, caps = KeyboardCapitalization.None,
+                )
+                Field(form.sepaRemittance, { onForm(form.copy(sepaRemittance = it)) }, R.string.create_f_remittance, null)
+                Field(
+                    form.sepaBic, { onForm(form.copy(sepaBic = it)) }, R.string.create_f_bic,
+                    errors[FormField.SEPA_BIC], caps = KeyboardCapitalization.Characters,
+                )
+            }
+            CreateType.CRYPTO -> {
+                Text(stringResource(R.string.create_f_coin), style = MaterialTheme.typography.labelLarge)
+                FlowRowChips {
+                    CryptoCoin.entries.forEach { c ->
+                        FilterChip(
+                            selected = c == form.cryptoCoin,
+                            onClick = { onForm(form.copy(cryptoCoin = c)) },
+                            label = { Text(stringResource(c.stringRes())) },
+                        )
+                    }
+                }
+                Field(
+                    form.cryptoAddress, { onForm(form.copy(cryptoAddress = it)) }, R.string.create_f_address,
+                    errors[FormField.CRYPTO_ADDRESS], caps = KeyboardCapitalization.None,
+                )
+                if (form.cryptoCoin.supportsAmount) {
+                    Field(
+                        form.cryptoAmount, { onForm(form.copy(cryptoAmount = it)) }, R.string.create_f_amount_coin,
+                        errors[FormField.CRYPTO_AMOUNT], keyboard = KeyboardType.Decimal, caps = KeyboardCapitalization.None,
+                    )
+                }
+                Field(form.cryptoLabel, { onForm(form.copy(cryptoLabel = it)) }, R.string.create_f_label, null)
+                Field(form.cryptoMessage, { onForm(form.copy(cryptoMessage = it)) }, R.string.create_f_message, null)
+            }
         }
     }
 }
@@ -167,4 +264,49 @@ private fun Field(
         visualTransformation = visual,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, capitalization = caps),
     )
+}
+
+/** A date button and, unless [showTime] is false, a time button, using the platform pickers. */
+@Composable
+private fun DateTimeRow(
+    @androidx.annotation.StringRes label: Int,
+    date: LocalDate?,
+    time: LocalTime?,
+    showTime: Boolean,
+    error: FormErrorKind?,
+    onDate: (LocalDate?) -> Unit,
+    onTime: (LocalTime?) -> Unit,
+    initialDate: LocalDate? = null,
+) {
+    val context = LocalContext.current
+    val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val timeFormat = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = {
+                val d = date ?: initialDate ?: LocalDate.now()
+                android.app.DatePickerDialog(
+                    context, { _, y, m, day -> onDate(LocalDate.of(y, m + 1, day)) }, d.year, d.monthValue - 1, d.dayOfMonth,
+                ).show()
+            }) { Text(date?.format(dateFormat) ?: stringResource(R.string.create_f_pick_date)) }
+            if (showTime) {
+                OutlinedButton(onClick = {
+                    val t = time ?: LocalTime.of(12, 0)
+                    android.app.TimePickerDialog(
+                        context, { _, h, min -> onTime(LocalTime.of(h, min)) }, t.hour, t.minute,
+                        android.text.format.DateFormat.is24HourFormat(context),
+                    ).show()
+                }) { Text(time?.format(timeFormat) ?: stringResource(R.string.create_f_pick_time)) }
+            }
+            if (date != null || time != null) {
+                androidx.compose.material3.TextButton(onClick = { onDate(null); onTime(null) }) {
+                    Text(stringResource(R.string.create_f_clear))
+                }
+            }
+        }
+        if (error != null) {
+            Text(stringResource(error.stringRes()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+    }
 }

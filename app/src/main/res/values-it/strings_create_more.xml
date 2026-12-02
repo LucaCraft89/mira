@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="create_type_location">Posizione</string>
+    <string name="create_type_event">Evento</string>
+    <string name="create_type_sepa">Pagamento SEPA</string>
+    <string name="create_type_crypto">Cripto</string>
+
+    <string name="create_f_latitude">Latitudine</string>
+    <string name="create_f_longitude">Longitudine</string>
+    <string name="create_f_place_name">Nome del luogo (facoltativo)</string>
+    <string name="create_f_location_hint">Suggerimento: in un\'app di mappe, tieni premuto su un punto per vedere le coordinate.</string>
+
+    <string name="create_f_event_title">Titolo</string>
+    <string name="create_f_all_day">Tutto il giorno</string>
+    <string name="create_f_starts">Inizio</string>
+    <string name="create_f_ends">Fine (facoltativa)</string>
+    <string name="create_f_pick_date">Scegli la data</string>
+    <string name="create_f_pick_time">Scegli l\'ora</string>
+    <string name="create_f_clear">Cancella</string>
+    <string name="create_f_event_location">Luogo (facoltativo)</string>
+    <string name="create_f_description">Descrizione (facoltativa)</string>
+
+    <string name="create_f_beneficiary">Nome del beneficiario</string>
+    <string name="create_f_iban">IBAN</string>
+    <string name="create_f_amount_eur">Importo in EUR (facoltativo)</string>
+    <string name="create_f_remittance">Causale (facoltativa)</string>
+    <string name="create_f_bic">BIC (facoltativo)</string>
+
+    <string name="create_f_coin">Moneta</string>
+    <string name="create_f_address">Indirizzo del portafoglio</string>
+    <string name="create_f_amount_coin">Importo (facoltativo)</string>
+    <string name="create_f_label">Etichetta (facoltativa)</string>
+    <string name="create_coin_bitcoin">Bitcoin</string>
+    <string name="create_coin_litecoin">Litecoin</string>
+    <string name="create_coin_bitcoin_cash">Bitcoin Cash</string>
+    <string name="create_coin_dogecoin">Dogecoin</string>
+    <string name="create_coin_ethereum">Ethereum</string>
+
+    <string name="create_err_latitude">La latitudine è un numero da -90 a 90</string>
+    <string name="create_err_longitude">La longitudine è un numero da -180 a 180</string>
+    <string name="create_err_end_before_start">La fine deve essere dopo l\'inizio</string>
+    <string name="create_err_iban">Questo IBAN non è valido. Controlla di non aver sbagliato</string>
+    <string name="create_err_bic">Un BIC ha 8 o 11 tra lettere e cifre</string>
+    <string name="create_err_amount">Inserisci un importo valido</string>
+    <string name="create_err_address">Questo indirizzo non sembra valido per la moneta scelta</string>
+</resources>

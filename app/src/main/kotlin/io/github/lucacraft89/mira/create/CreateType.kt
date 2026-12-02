@@ -3,7 +3,7 @@ package io.github.lucacraft89.mira.create
 
 /** The content types the Create screen can build a QR code for. */
 enum class CreateType {
-    URL, TEXT, WIFI, CONTACT, EMAIL, SMS, PHONE;
+    URL, TEXT, WIFI, CONTACT, EMAIL, SMS, PHONE, LOCATION, EVENT, SEPA, CRYPTO;
 
     /** Stable lower-case token, used in file names. */
     val token: String get() = name.lowercase()
