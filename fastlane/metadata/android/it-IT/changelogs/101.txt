@@ -1,0 +1,1 @@
+Corretto un arresto anomalo nell'overlay dei contorni sul video; in caso di errore ora si usano i contorni standard invece di chiudere l'app.

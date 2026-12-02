@@ -114,7 +114,7 @@ Design notes: [SPEC.md](SPEC.md) · how the outline tracking works: [docs/TRACKI
 
 ## Status
 
-Version 0.1.0 is the first release. See the [changelog](CHANGELOG.md) and the list of [things still to verify on devices](docs/VERIFY_ON_DEVICE.md). Bug reports with the debug overlay's *Copy report* output (Settings → Developer) are especially useful.
+Mira is at version 0.1.1 (early releases). See the [changelog](CHANGELOG.md) and the list of [things still to verify on devices](docs/VERIFY_ON_DEVICE.md). Bug reports with the debug overlay's *Copy report* output (Settings → Developer) are especially useful.
 
 ## License
 

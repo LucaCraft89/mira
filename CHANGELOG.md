@@ -2,6 +2,9 @@
 
 All notable changes to Mira. Release notes on GitHub are taken from the section matching the tag.
 
+## [0.1.1] - 2026-12-02
+- Fix a crash in the in-frame outline overlay (`updateTexImage` failing while the camera preview was being rebound or closed). If it ever fails again, Mira now falls back to the standard outlines instead of closing.
+
 ## [0.1.0] - 2026-12-01
 First release.
 - Live scanner with an AR overlay that stays on the code while the phone moves (vision + gyroscope tracking, drawn inside the camera frame), crosshair and tap selection for several codes, auto-zoom for small codes.
