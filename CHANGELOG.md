@@ -2,11 +2,13 @@
 
 All notable changes to Mira. Release notes on GitHub are taken from the section matching the tag.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-02
 - Batch mode: a Single / Batch switch on the scanner. In batch mode every code that stays in view for a moment is added to a list (a single misread frame never is), with a tray showing the count and the last code. The list can be copied, shared or saved as CSV, and can optionally count repeats. Batch codes are also saved to the encrypted history.
 - Create: location, calendar event, SEPA payment (GiroCode, with IBAN check) and crypto (Bitcoin, Litecoin, Bitcoin Cash, Dogecoin, Ethereum) QR codes.
 - History: export as CSV for spreadsheets (unencrypted, behind the same warning as the plain JSON export; cells that a spreadsheet could run as formulas are neutralised).
 - Accessibility: a newly docked code is announced by screen readers, the batch tray announces each new code, and a picked image has a description.
+- Fix the camera-overlay crash that 0.1.1 did not actually cover (`updateTexImage` failing inside SurfaceTexture's own handler): the overlay thread now survives it and falls back to the standard outlines.
+- Camera: ask for the 30 fps frame-rate range explicitly. Phones whose default range is 15-30 fps dropped to about 15 fps in dim light.
 - CI: a release smoke test that installs the minified release APK on an emulator, plus the history store's instrumented tests.
 
 ## [0.1.1] - 2026-12-02
