@@ -77,7 +77,7 @@ android {
             isIncludeAndroidResources = true
             all { test ->
                 // Screenshot rendering is opt-in (./gradlew :app:testDebugUnitTest -Pscreenshots): it is slow and writes files.
-                test.systemProperty("mira.screenshots", (findProperty("screenshots") ?: "").toString())
+                test.systemProperty("mira.screenshots", if (findProperty("screenshots") != null) "true" else "")
                 if (findProperty("screenshots") != null) test.systemProperty("roborazzi.test.record", "true")
                 // Normal runs skip the screenshot renderers entirely (no Robolectric sandbox start-up, no files written).
                 if (findProperty("screenshots") == null) test.exclude("**/screenshots/**")
