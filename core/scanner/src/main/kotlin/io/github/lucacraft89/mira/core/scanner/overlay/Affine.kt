@@ -62,6 +62,19 @@ object UprightGeometry {
     }
 
     /**
+     * Upright analysis crop px -> preview buffer px for one preview frame, via sensor space:
+     * upright -> analysis buffer -> sensor -> preview buffer. Null when the analysis transform is singular.
+     */
+    fun uprightToPreviewBuffer(
+        uprightToAnalysisBuffer: Affine,
+        analysisSensorToBuffer: Affine,
+        previewSensorToBuffer: Affine,
+    ): Affine? {
+        val bufferToSensor = analysisSensorToBuffer.inverse() ?: return null
+        return uprightToAnalysisBuffer then bufferToSensor then previewSensorToBuffer
+    }
+
+    /**
      * Viewfinder px -> preview buffer px for one preview frame, via sensor space:
      * view -> upright (divide by [viewPerUpright]) -> analysis buffer -> sensor -> preview buffer.
      * Null when the analysis sensor-to-buffer transform is singular.

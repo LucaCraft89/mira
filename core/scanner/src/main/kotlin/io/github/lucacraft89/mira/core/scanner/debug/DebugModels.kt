@@ -8,23 +8,24 @@ import io.github.lucacraft89.mira.core.scanner.tracker.Point
  * device without rebuilding. Defaults are the shipping behaviour.
  */
 data class TrackingTuning(
-    /** Show the debug overlay (stats, sparklines, raw/reckoned quads, controls). */
+    /** Show the debug overlay (stats, sparklines, raw/tracked quads, controls). */
     val debugEnabled: Boolean = false,
-    /** Per-frame motion estimation + dead reckoning between decodes. Off = outlines only move on decodes. */
+    /** Per-frame motion tracking between decodes. Off = outlines only move on decodes. */
     val motionTracking: Boolean = true,
-    /** Extrapolate outlines forward by frame age + [leadMs] using the measured camera velocity. */
+    /** Compose outlines/labels: extrapolate from the analysis frame to the preview frame on screen (+ [leadMs]). */
     val prediction: Boolean = true,
-    /** Extra look-ahead on top of the measured frame age (display + compositor latency). */
+    /** Extra look-ahead for the Compose layer on top of the measured analysis -> display gap. */
     val leadMs: Int = 0,
-    /** Stiffness of the overlay spring (higher = tighter, less smoothing). */
+    /** Stiffness of the Compose overlay spring (higher = tighter, less smoothing). */
     val smootherOmega: Float = 90f,
-    /** Height of the analysis frame (16:9). Changing it rebinds the camera. */
+    /**
+     * Upper bound for the analysis stream's short edge (16:9). Enforced: the camera never delivers more, because
+     * decode time grows with pixels (an uncapped 3264x2448 stream cost ~110 ms per decode). Rebinds the camera.
+     */
     val analysisHeight: Int = 1080,
-    /** Use the gyroscope to rotate outlines from capture time to display time (needs calibration against vision). */
+    /** Use the gyroscope (learned online against vision) to seed vision and to bridge frames where vision fails. */
     val inertial: Boolean = true,
-    /** How old the *displayed* preview frame is, ms. Outlines are moved to where the scene is at `now - this`. */
-    val displayLatencyMs: Int = 0,
-    /** Draw the outlines *inside* the preview frame (CameraX OverlayEffect) so they are exactly in sync with the image. */
+    /** Draw the outlines *inside* the preview frame (CameraX OverlayEffect), matched to it by sensor timestamp. */
     val frameOverlay: Boolean = true,
     /** Camera frame rate target; 60 halves the camera pipeline delay where the device supports it. Rebinds. */
     val targetFps: Int = 30,
@@ -33,8 +34,6 @@ data class TrackingTuning(
         val ANALYSIS_HEIGHTS = listOf(720, 1080, 1440)
         const val MIN_LEAD_MS = 0
         const val MAX_LEAD_MS = 200
-        const val MIN_DISPLAY_LATENCY_MS = 0
-        const val MAX_DISPLAY_LATENCY_MS = 200
         val TARGET_FPS_OPTIONS = listOf(30, 60)
         const val MIN_OMEGA = 10f
         const val MAX_OMEGA = 120f
@@ -42,20 +41,46 @@ data class TrackingTuning(
 }
 
 /**
- * Camera motion as seen at the moment the current quads were valid, so the UI can extrapolate to display time:
- * `shift = (vx, vy) * (now - validAtMs + lead)`. Velocities are in viewfinder px/s.
+ * Where the overlay quads were valid and how fast the scene moved then, so the Compose layer can extrapolate to the
+ * preview frame on screen: `shift = v * ((now - validAtMs) - displayAgeMs + lead)`. Velocities in viewfinder px/s.
  */
 data class MotionHint(
     /** SystemClock.elapsedRealtime() ms at which the quads were valid (sensor capture time when known). */
     val validAtMs: Long = 0L,
     val vx: Float = 0f,
     val vy: Float = 0f,
-    /** Gyro-based predictor, when calibrated; preferred over the constant-velocity fallback. */
-    val predictor: QuadPredictor? = null,
+    /**
+     * How old the preview frame on screen is (capture -> display), ms. The preview shows the past, so outlines must
+     * be extrapolated to *that* moment, not to "now" — doing the latter made the old overlay run ~300 ms ahead of
+     * the image during motion.
+     */
+    val displayAgeMs: Float = 0f,
 ) {
     companion object {
         val NONE = MotionHint()
     }
+}
+
+/** Latency compensation for the Compose layer (the in-frame outline is matched by timestamp and needs none). */
+object Prediction {
+    /** Stale hints (e.g. analysis stalled) must not fling outlines around. */
+    const val MAX_AGE_MS = 400L
+
+    /** Never look further ahead than this in total, whatever the lead setting. */
+    const val MAX_LOOKAHEAD_MS = 150f
+
+    /** @return the (dx, dy) shift in viewfinder px to add to quads at [nowMs]; (0, 0) when disabled or stale. */
+    fun shift(hint: MotionHint, nowMs: Long, leadMs: Int, enabled: Boolean): Pair<Float, Float> {
+        if (!enabled || hint.validAtMs <= 0L) return 0f to 0f
+        val age = nowMs - hint.validAtMs
+        if (age < 0 || age > MAX_AGE_MS) return 0f to 0f
+        val lookAhead = (age - hint.displayAgeMs + leadMs).coerceIn(0f, MAX_LOOKAHEAD_MS) / 1000f
+        if (lookAhead == 0f) return 0f to 0f
+        return hint.vx * lookAhead to hint.vy * lookAhead
+    }
+
+    fun apply(corners: List<Point>, dx: Float, dy: Float): List<Point> =
+        if (dx == 0f && dy == 0f) corners else corners.map { Point(it.x + dx, it.y + dy) }
 }
 
 /** Rolling series for sparklines (oldest first, at most [DebugStats.HISTORY] samples). */
@@ -71,14 +96,18 @@ data class DebugStats(
     val analysisFps: Float = 0f,
     val analysisMsAvg: Float = 0f,
     val analysisMsMax: Float = 0f,
-    val downsampleMsAvg: Float = 0f,
+    /** Crop copy + downsample to the tracking image. */
+    val prepMsAvg: Float = 0f,
+    /** Tracking engine (global + per-code motion). */
     val motionMsAvg: Float = 0f,
-    /** Share of frames whose motion estimate succeeded, 0..100. */
-    val motionOkPercent: Float = 0f,
-    /** Share of frames where vision failed and the gyro supplied the motion. */
-    val motionGyroPercent: Float = 0f,
-    val motionInliersAvg: Float = 0f,
-    val motionConfidenceAvg: Float = 0f,
+    /** Share of frames moved by vision / by the gyro (vision failed) / by coasting (neither), 0..100. */
+    val visionPercent: Float = 0f,
+    val gyroPercent: Float = 0f,
+    val coastPercent: Float = 0f,
+    val inliersAvg: Float = 0f,
+    val confidenceAvg: Float = 0f,
+    /** Codes currently tracked by their own motion (parallax / moved by hand). */
+    val independentCodes: Int = 0,
     val decodeMsAvg: Float = 0f,
     val decodeMsMax: Float = 0f,
     val decodesPerSecond: Float = 0f,
@@ -87,42 +116,38 @@ data class DebugStats(
     /** Capture -> analyzer start, ms. Only meaningful when [frameAgeKnown]. */
     val frameAgeMsAvg: Float = 0f,
     val frameAgeKnown: Boolean = false,
-    /** Capture -> decode result published, ms. */
+    /** Capture -> decode result applied, ms. */
     val decodeLatencyMsAvg: Float = 0f,
+    /** Preview frame timestamp minus the newest analysed frame's, ms (negative: preview is older). */
+    val previewOffsetMsAvg: Float = 0f,
+    val previewOffsetKnown: Boolean = false,
+    /** Look-ahead the Compose layer applies now, ms. */
+    val appliedLeadMs: Float = 0f,
     val analysisResolution: String = "-",
+    val trackingResolution: String = "-",
     val cropAndRotation: String = "-",
     val viewSize: String = "-",
     val zoomRatio: Float = 1f,
     val lastAutoZoom: String = "-",
     val trackedCodes: Int = 0,
     val phase: String = "Idle",
-    /** Smoothed global camera velocity in viewfinder px/s. */
+    /** Smoothed scene velocity in viewfinder px/s. */
     val velocityX: Float = 0f,
     val velocityY: Float = 0f,
-    /** Look-ahead currently applied by the overlay (frame age + lead), ms. */
-    val appliedLeadMs: Float = 0f,
-    val history: StatsHistory = StatsHistory(),
-    /** "off", "calibrating", "active" or "unreliable". */
-    val inertialState: String = "off",
-    /** Learned gain of gyro prediction versus vision per axis (1.0 = gyro agrees exactly). */
-    val gyroGainX: Float = 0f,
-    val gyroGainY: Float = 0f,
-    val gyroGainRoll: Float = 0f,
+    /** "off", "no gyroscope", "learning" or "active". */
+    val gyroState: String = "off",
     val gyroHz: Float = 0f,
-    /** Learned gyro-vs-camera timestamp offset (gyro is read this much later), ms. */
+    /** Learned camera-vs-gyro timestamp offset, ms. */
     val gyroLagMs: Float = 0f,
-    /** Correlation (-1..1) and unclamped slope of the gyro prediction against vision, per axis. */
-    val gyroCorrX: Float = 0f,
-    val gyroCorrY: Float = 0f,
-    val gyroRawGainX: Float = 0f,
-    val gyroRawGainY: Float = 0f,
-    val focalPx: Float = 0f,
-    val focalSource: String = "-",
-    /** Re-sync error: how far dead reckoning had drifted from each fresh decode, view px (avg / max over the window). */
+    /** Out-of-sample R² of the gyro model's prediction of image motion, per axis (1 = perfect). */
+    val gyroR2X: Float = 0f,
+    val gyroR2Y: Float = 0f,
+    /** Re-sync error: drift between tracking and each fresh decode of the same frame, view px (avg / max). */
     val resyncErrorPxAvg: Float = 0f,
     val resyncErrorPxMax: Float = 0f,
     /** Frame rate range actually requested ("30-30", "60-60", "default"). */
     val fpsRange: String = "-",
+    val history: StatsHistory = StatsHistory(),
 ) {
     companion object {
         const val HISTORY = 90
@@ -130,18 +155,10 @@ data class DebugStats(
 }
 
 /**
- * Debug-only geometry in viewfinder px: where the last decode put each code (raw) versus where dead reckoning has
- * moved it since. Compare both with the drawn (predicted + smoothed) outline to see lag at a glance.
+ * Debug-only geometry in viewfinder px: where the last decode put each code (raw, as of its own frame) versus where
+ * tracking has it now. Compare both with the drawn outline to see lag at a glance.
  */
 data class DebugQuads(
     val raw: List<List<Point>> = emptyList(),
     val reckoned: List<List<Point>> = emptyList(),
 )
-
-/**
- * Moves a quad (viewfinder px) from the scene as of [fromMs] to the scene as of [toMs] (both SystemClock.elapsedRealtime()
- * ms), using inertial sensors. Returns null when it cannot (uncalibrated, front camera, no samples).
- */
-fun interface QuadPredictor {
-    fun predict(corners: List<Point>, fromMs: Long, toMs: Long): List<Point>?
-}

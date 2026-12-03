@@ -44,7 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.lucacraft89.mira.core.parser.JvmSpoofDetector
 import io.github.lucacraft89.mira.core.scanner.debug.MotionHint
-import io.github.lucacraft89.mira.core.scanner.motion.Prediction
+import io.github.lucacraft89.mira.core.scanner.debug.Prediction
 import io.github.lucacraft89.mira.core.scanner.tracker.CornerSmoother
 import io.github.lucacraft89.mira.core.scanner.tracker.OverlayItem
 import io.github.lucacraft89.mira.core.scanner.tracker.OverlayPhase
@@ -67,14 +67,11 @@ fun ArOverlay(
     modifier: Modifier = Modifier,
     topInsetPx: Float = 0f,
     showCrosshair: Boolean = true,
-    /** Camera velocity at the time the quads were valid; extrapolated to display time when [prediction] is on. */
+    /** Where/when the quads were valid; extrapolated to the preview frame on screen when [prediction] is on. */
     motion: MotionHint = MotionHint.NONE,
     prediction: Boolean = false,
     leadMs: Int = 0,
     smootherOmega: Float = SMOOTHER_OMEGA,
-    /** Gyro-based prediction (when the controller trusts it) to the displayed frame's time. */
-    inertial: Boolean = false,
-    displayLatencyMs: Int = 60,
     /** False when the outline is drawn inside the camera frame instead (labels and the crosshair stay here). */
     drawOutline: Boolean = true,
 ) {
@@ -96,7 +93,7 @@ fun ArOverlay(
             locked = overlays.any { it.isDocked && pointInQuad(it.corners, boxSize.width / 2f, boxSize.height / 2f) },
         )
         for (item in shown) {
-            key(item.id) { ArCode(item, visible = !lost, onLabelTapped, topInsetPx, motion, prediction, leadMs, smootherOmega, inertial, displayLatencyMs, drawOutline) }
+            key(item.id) { ArCode(item, visible = !lost, onLabelTapped, topInsetPx, motion, prediction, leadMs, smootherOmega, drawOutline) }
         }
     }
 }
@@ -111,23 +108,19 @@ private fun ArCode(
     prediction: Boolean,
     leadMs: Int,
     omega: Float,
-    inertial: Boolean,
-    displayLatencyMs: Int,
     drawOutline: Boolean,
 ) {
     val target by rememberUpdatedState(item.corners)
     val motionNow by rememberUpdatedState(motion)
     val predictionNow by rememberUpdatedState(prediction)
     val leadNow by rememberUpdatedState(leadMs)
-    val inertialNow by rememberUpdatedState(inertial)
-    val displayLatencyNow by rememberUpdatedState(displayLatencyMs)
     // Positions now arrive every camera frame (motion tracking), so keep the spring stiff: just enough to hide jitter.
     val smoother = remember(omega) { CornerSmoother(omega = omega) }
     var corners by remember { mutableStateOf(item.corners) }
 
-    // Every display frame: take the latest measured corners, extrapolate them to *now* using the camera velocity
-    // (frame age + lead), then spring-smooth. Running at vsync rate also makes motion smoother than the 30 Hz
-    // camera updates. Cheap: 4 points per code.
+    // Every display frame: take the latest measured corners, extrapolate them to the preview frame currently on
+    // screen (not to "now": the preview is as old as the analysis frames), then spring-smooth. Running at vsync rate
+    // also makes motion smoother than the 30 Hz camera updates. Cheap: 4 points per code.
     LaunchedEffect(smoother) {
         var last = withFrameNanosCompat()
         while (true) {
@@ -135,14 +128,8 @@ private fun ArCode(
             val dt = ((frameNs - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
             last = frameNs
             val nowMs = android.os.SystemClock.elapsedRealtime()
-            val hint = motionNow
-            // Preferred: rotate the quad with the gyro from the frame's capture time to the time of the frame the
-            // user is looking at (now minus the preview's own delay). Fallback: constant-velocity extrapolation.
-            val inertialQuad = if (inertialNow) hint.predictor?.predict(target, hint.validAtMs, nowMs - displayLatencyNow) else null
-            val aimed = inertialQuad ?: run {
-                val (dx, dy) = Prediction.shift(hint, nowMs, leadNow, predictionNow)
-                Prediction.apply(target, dx, dy)
-            }
+            val (dx, dy) = Prediction.shift(motionNow, nowMs, leadNow, predictionNow)
+            val aimed = Prediction.apply(target, dx, dy)
             corners = smoother.update(aimed, dt)
         }
     }

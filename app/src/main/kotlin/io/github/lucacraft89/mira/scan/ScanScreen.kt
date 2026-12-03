@@ -303,8 +303,6 @@ fun ScanScreenContent(
                     prediction = state.tuning.prediction,
                     leadMs = state.tuning.leadMs,
                     smootherOmega = state.tuning.smootherOmega,
-                    inertial = state.tuning.inertial,
-                    displayLatencyMs = state.tuning.displayLatencyMs,
                     // Outlines live inside the camera frame when that is on; in debug mode both show (green = in-frame).
                     drawOutline = !state.tuning.frameOverlay || state.tuning.debugEnabled,
                 )

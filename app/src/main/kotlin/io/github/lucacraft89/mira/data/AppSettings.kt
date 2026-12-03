@@ -76,7 +76,6 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
                 it[ANALYSIS_HEIGHT] = clamped.analysisHeight
                 it[INERTIAL] = clamped.inertial
                 it[FRAME_OVERLAY] = clamped.frameOverlay
-                it[DISPLAY_LATENCY_MS] = clamped.displayLatencyMs
                 it[TARGET_FPS] = clamped.targetFps
             }
         }
@@ -94,7 +93,6 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
                 analysisHeight = p[ANALYSIS_HEIGHT] ?: d.analysisHeight,
                 inertial = p[INERTIAL] ?: d.inertial,
                 frameOverlay = p[FRAME_OVERLAY] ?: d.frameOverlay,
-                displayLatencyMs = p[DISPLAY_LATENCY_MS] ?: d.displayLatencyMs,
                 targetFps = p[TARGET_FPS] ?: d.targetFps,
             ),
         )
@@ -105,7 +103,6 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
         smootherOmega = (if (t.smootherOmega.isNaN()) TrackingTuning().smootherOmega else t.smootherOmega)
             .coerceIn(TrackingTuning.MIN_OMEGA, TrackingTuning.MAX_OMEGA),
         analysisHeight = if (t.analysisHeight in TrackingTuning.ANALYSIS_HEIGHTS) t.analysisHeight else TrackingTuning().analysisHeight,
-        displayLatencyMs = t.displayLatencyMs.coerceIn(TrackingTuning.MIN_DISPLAY_LATENCY_MS, TrackingTuning.MAX_DISPLAY_LATENCY_MS),
         targetFps = if (t.targetFps in TrackingTuning.TARGET_FPS_OPTIONS) t.targetFps else TrackingTuning().targetFps,
     )
 
@@ -118,7 +115,6 @@ class AppSettings(context: Context, private val scope: CoroutineScope) : Setting
         val ANALYSIS_HEIGHT = intPreferencesKey("tuning_analysis_height")
         val INERTIAL = booleanPreferencesKey("tuning_inertial")
         val FRAME_OVERLAY = booleanPreferencesKey("tuning_frame_overlay")
-        val DISPLAY_LATENCY_MS = intPreferencesKey("tuning_display_latency_ms")
         val TARGET_FPS = intPreferencesKey("tuning_target_fps")
         val CUSTOM_TAB = booleanPreferencesKey("open_links_custom_tab")
         val HAPTICS = booleanPreferencesKey("haptics")

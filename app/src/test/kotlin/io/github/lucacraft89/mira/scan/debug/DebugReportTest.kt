@@ -59,29 +59,36 @@ class DebugReportTest {
         assertEquals(1, SeriesStats.of(stats.history.fps).count)
     }
 
-    @Test fun includesInertialTuningAndStats() {
+    @Test fun includesTrackingGyroAndLatencyStats() {
         val stats = DebugStats(
-            inertialState = "active", gyroGainX = 0.98f, gyroGainY = 1.034f, gyroGainRoll = 1f, gyroHz = 200f,
-            focalPx = 1450f, focalSource = "intrinsics", resyncErrorPxAvg = 6.5f, resyncErrorPxMax = 18f,
-            fpsRange = "60-60",
+            gyroState = "active", gyroR2X = 0.98f, gyroR2Y = 0.934f, gyroHz = 200f, gyroLagMs = 20f,
+            visionPercent = 90f, gyroPercent = 8f, coastPercent = 2f, independentCodes = 1,
+            previewOffsetMsAvg = -4.5f, previewOffsetKnown = true, trackingResolution = "288x640 (1/2)",
+            resyncErrorPxAvg = 6.5f, resyncErrorPxMax = 18f, fpsRange = "60-60",
         )
-        val text = DebugReport.build(stats, TrackingTuning(inertial = false, displayLatencyMs = 80, targetFps = 60), device)
+        val text = DebugReport.build(stats, TrackingTuning(inertial = false, targetFps = 60), device)
         assertTrue(text.contains("inertial              false"))
-        assertTrue(text.contains("80 ms"))
         assertTrue(text.contains("target fps"))
-        assertTrue(text.contains("active"))
-        assertTrue(text.contains("x 0.98 / y 1.03 / roll 1.00"))
+        assertTrue(text.contains("gyro                  active"))
+        assertTrue(text.contains("x 0.98 / y 0.93"))
+        assertTrue(text.contains("20.0 ms (learned offset)"))
         assertTrue(text.contains("200.0 Hz"))
-        assertTrue(text.contains("1450.0 px (intrinsics)"))
+        assertTrue(text.contains("vision 90.0 % / gyro 8.0 % / coast 2.0 %"))
+        assertTrue(text.contains("-4.5 ms"))
+        assertTrue(text.contains("288x640 (1/2)"))
         assertTrue(text.contains("avg 6.5 px / max 18.0 px"))
         assertTrue(text.contains("60-60"))
+    }
+
+    @Test fun previewOffsetIsMarkedUnknownWithoutTheInFrameOutline() {
+        assertTrue(DebugReport.build(DebugStats(), TrackingTuning(), device).contains("n/a (no in-frame outline)"))
     }
 
     @Test fun newStatsAreNanSafe() {
         val nan = Float.NaN
         val text = DebugReport.build(
-            DebugStats(gyroGainX = nan, gyroGainY = Float.POSITIVE_INFINITY, gyroGainRoll = nan, gyroHz = nan,
-                focalPx = nan, resyncErrorPxAvg = nan, resyncErrorPxMax = Float.NEGATIVE_INFINITY),
+            DebugStats(gyroR2X = nan, gyroR2Y = Float.POSITIVE_INFINITY, gyroLagMs = nan, gyroHz = nan,
+                previewOffsetMsAvg = nan, previewOffsetKnown = true, resyncErrorPxAvg = nan, resyncErrorPxMax = Float.NEGATIVE_INFINITY),
             TrackingTuning(), device,
         )
         assertFalse(text.contains("NaN"))

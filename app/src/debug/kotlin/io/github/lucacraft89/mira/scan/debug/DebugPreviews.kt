@@ -24,14 +24,16 @@ object FakeDebug {
     private fun wave(base: Float, amp: Float) = List(90) { i -> base + amp * kotlin.math.sin(i / 6f) }
 
     val stats = DebugStats(
-        analysisFps = 29.8f, analysisMsAvg = 11.2f, analysisMsMax = 24f, downsampleMsAvg = 2.1f, motionMsAvg = 3.4f,
-        motionOkPercent = 93f, motionInliersAvg = 41f, motionConfidenceAvg = 0.8f, decodeMsAvg = 38f, decodeMsMax = 71f,
+        analysisFps = 29.8f, analysisMsAvg = 4.2f, analysisMsMax = 9f, prepMsAvg = 0.6f, motionMsAvg = 2.4f,
+        visionPercent = 93f, gyroPercent = 6f, coastPercent = 1f, inliersAvg = 41f, confidenceAvg = 0.8f,
+        independentCodes = 0, decodeMsAvg = 38f, decodeMsMax = 71f,
         decodesPerSecond = 9f, decodePath = "A8 luma", frameAgeMsAvg = 45f, frameAgeKnown = true,
-        decodeLatencyMsAvg = 92f, analysisResolution = "1920x1080", cropAndRotation = "crop 0,0 rot 90",
+        decodeLatencyMsAvg = 92f, previewOffsetMsAvg = 0.4f, previewOffsetKnown = true,
+        analysisResolution = "1920x1080", trackingResolution = "288x640 (1/3)", cropAndRotation = "crop 0,0 rot 90",
         viewSize = "1080x2400", zoomRatio = 2f, lastAutoZoom = "1.0 -> 2.0", trackedCodes = 1, phase = "Tracking",
-        velocityX = 120f, velocityY = -35f, appliedLeadMs = 85f,
-        inertialState = "active", gyroGainX = 0.98f, gyroGainY = 1.03f, gyroGainRoll = 1.01f, gyroHz = 200f,
-        focalPx = 1450f, focalSource = "camera2 intrinsics", resyncErrorPxAvg = 6.5f, resyncErrorPxMax = 18f,
+        velocityX = 120f, velocityY = -35f, appliedLeadMs = 6f,
+        gyroState = "active", gyroR2X = 0.97f, gyroR2Y = 0.95f, gyroLagMs = 20f, gyroHz = 200f,
+        resyncErrorPxAvg = 1.5f, resyncErrorPxMax = 4f,
         fpsRange = "30-30",
         history = StatsHistory(wave(30f, 2f), wave(11f, 4f), wave(38f, 12f), wave(45f, 6f)),
     )

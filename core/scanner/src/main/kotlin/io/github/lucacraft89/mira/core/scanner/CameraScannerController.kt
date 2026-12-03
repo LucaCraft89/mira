@@ -4,6 +4,8 @@ package io.github.lucacraft89.mira.core.scanner
 import android.content.Context
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Rational
 import android.util.Range
@@ -11,8 +13,6 @@ import android.util.Size
 import android.view.Display
 import android.view.Surface
 import androidx.camera.core.Camera
-import android.os.Handler
-import android.os.HandlerThread
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.DisplayOrientedMeteringPointFactory
@@ -23,11 +23,12 @@ import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionFilter
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
-import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.effects.Frame as PreviewFrame
 import androidx.camera.effects.OverlayEffect
+import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
@@ -35,32 +36,25 @@ import io.github.lucacraft89.mira.core.scanner.debug.DebugQuads
 import io.github.lucacraft89.mira.core.scanner.debug.DebugStats
 import io.github.lucacraft89.mira.core.scanner.debug.MotionHint
 import io.github.lucacraft89.mira.core.scanner.debug.StatsCollector
-import io.github.lucacraft89.mira.core.scanner.debug.QuadPredictor
+import io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning
+import io.github.lucacraft89.mira.core.scanner.decode.AnalysisSizes
 import io.github.lucacraft89.mira.core.scanner.decode.DecodePass
 import io.github.lucacraft89.mira.core.scanner.decode.FpsRanges
-import io.github.lucacraft89.mira.core.scanner.inertial.AxisMapping
+import io.github.lucacraft89.mira.core.scanner.decode.LumaDecoder
+import io.github.lucacraft89.mira.core.scanner.decode.LumaFrame
+import io.github.lucacraft89.mira.core.scanner.decode.PositionMapper
+import io.github.lucacraft89.mira.core.scanner.decode.ScanPlan
+import io.github.lucacraft89.mira.core.scanner.inertial.GyroBuffer
+import io.github.lucacraft89.mira.core.scanner.inertial.GyroSource
 import io.github.lucacraft89.mira.core.scanner.overlay.Affine
 import io.github.lucacraft89.mira.core.scanner.overlay.FrameOutline
 import io.github.lucacraft89.mira.core.scanner.overlay.FrameOutlineRenderer
 import io.github.lucacraft89.mira.core.scanner.overlay.UprightGeometry
-import io.github.lucacraft89.mira.core.scanner.inertial.CameraIntrinsics
-import io.github.lucacraft89.mira.core.scanner.inertial.GyroBuffer
-import io.github.lucacraft89.mira.core.scanner.inertial.LagSearchCalibrator
-import io.github.lucacraft89.mira.core.scanner.inertial.GyroSource
-import io.github.lucacraft89.mira.core.scanner.inertial.InertialModel
-import io.github.lucacraft89.mira.core.scanner.inertial.InertialState
-import io.github.lucacraft89.mira.core.scanner.inertial.Intrinsics
-import io.github.lucacraft89.mira.core.scanner.inertial.LensFacts
-import io.github.lucacraft89.mira.core.scanner.decode.LumaDecoder
-import io.github.lucacraft89.mira.core.scanner.decode.LumaFrame
-import io.github.lucacraft89.mira.core.scanner.decode.PositionMapper
-import io.github.lucacraft89.mira.core.scanner.motion.DeadReckoner
-import io.github.lucacraft89.mira.core.scanner.motion.FrameDownsampler
-import io.github.lucacraft89.mira.core.scanner.motion.GrayImage
-import io.github.lucacraft89.mira.core.scanner.motion.MotionEstimator
-import io.github.lucacraft89.mira.core.scanner.motion.Similarity
-import io.github.lucacraft89.mira.core.scanner.motion.VelocityEstimator
-import io.github.lucacraft89.mira.core.scanner.decode.ScanPlan
+import io.github.lucacraft89.mira.core.scanner.track.DecodedQuad
+import io.github.lucacraft89.mira.core.scanner.track.FramePrep
+import io.github.lucacraft89.mira.core.scanner.track.FrameResult
+import io.github.lucacraft89.mira.core.scanner.track.MotionSource
+import io.github.lucacraft89.mira.core.scanner.track.TrackingEngine
 import io.github.lucacraft89.mira.core.scanner.tracker.Clock
 import io.github.lucacraft89.mira.core.scanner.tracker.Detection
 import io.github.lucacraft89.mira.core.scanner.tracker.Frame
@@ -78,10 +72,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import zxingcpp.BarcodeReader
+import androidx.camera.effects.Frame as PreviewFrame
 
 /**
  * CameraX + zxing-cpp implementation of [ScannerController].
@@ -108,14 +105,14 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private val _cameraState = MutableStateFlow(CameraUiState())
     override val cameraState: StateFlow<CameraUiState> = _cameraState.asStateFlow()
 
-    private val _tuning = MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning())
-    override val tuning: StateFlow<io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning> = _tuning.asStateFlow()
-    private val _debugStats = MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.DebugStats())
-    override val debugStats: StateFlow<io.github.lucacraft89.mira.core.scanner.debug.DebugStats> = _debugStats.asStateFlow()
-    private val _debugQuads = MutableStateFlow(io.github.lucacraft89.mira.core.scanner.debug.DebugQuads())
-    override val debugQuads: StateFlow<io.github.lucacraft89.mira.core.scanner.debug.DebugQuads> = _debugQuads.asStateFlow()
+    private val _tuning = MutableStateFlow(TrackingTuning())
+    override val tuning: StateFlow<TrackingTuning> = _tuning.asStateFlow()
+    private val _debugStats = MutableStateFlow(DebugStats())
+    override val debugStats: StateFlow<DebugStats> = _debugStats.asStateFlow()
+    private val _debugQuads = MutableStateFlow(DebugQuads())
+    override val debugQuads: StateFlow<DebugQuads> = _debugQuads.asStateFlow()
 
-    override fun setTuning(tuning: io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning) {
+    override fun setTuning(tuning: TrackingTuning) {
         val old = _tuning.value
         _tuning.value = tuning
         if (old.targetFps != tuning.targetFps) fpsRangeFailed = false
@@ -203,7 +200,8 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         if (paused) {
             runCatching { gyro.stop() }
             unbind()
-            reckoner.clear()
+            engine.reset()
+            decodeResults.clear()
             _surfaceRequest.value = null
             _cameraState.value = _cameraState.value.copy(bound = false)
         } else {
@@ -214,11 +212,8 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
 
     private fun bindIfReady() {
         if (paused) return
-        prevSmall = null
-        prevCaptureNs = 0L
-        estimator.reset()
-        reckoner.clear()
-        velocity.reset()
+        engine.reset()
+        decodeResults.clear()
         stats.reset()
         val provider = provider ?: return
         val owner = owner ?: return
@@ -248,16 +243,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         val analysis = ImageAnalysis.Builder()
             .setTargetRotation(rotation)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .setResolutionSelector(
-                ResolutionSelector.Builder()
-                    .setResolutionStrategy(
-                        ResolutionStrategy(
-                            Size(_tuning.value.analysisHeight * 16 / 9, _tuning.value.analysisHeight),
-                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
-                        ),
-                    )
-                    .build(),
-            )
+            .setResolutionSelector(analysisResolution(tuningNow.analysisHeight))
             .build()
             .also { it.setAnalyzer(analysisExecutor, ::analyze) }
 
@@ -279,8 +265,6 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             overlayEffect = effect
             val cam = provider.bindToLifecycle(owner, selector, group)
             camera = cam
-            lens = CameraIntrinsics.lensFacts(cam.cameraInfo)
-            calibrator.reset()
             attachObservers(cam, owner, provider)
         } catch (e: Exception) {
             if (effect != null) {
@@ -305,6 +289,21 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             _cameraState.value = _cameraState.value.copy(bound = false)
         }
     }
+
+    /**
+     * 16:9 (the viewfinder is a tall phone screen, so 4:3 only wastes pixels to the crop), at most [maxShortEdge] on
+     * the short edge. CameraX's own preference order is kept; [AnalysisSizes] only removes what is too large.
+     */
+    private fun analysisResolution(maxShortEdge: Int): ResolutionSelector = ResolutionSelector.Builder()
+        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+        .setResolutionStrategy(
+            ResolutionStrategy(Size(maxShortEdge * 16 / 9, maxShortEdge), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER),
+        )
+        .setResolutionFilter(ResolutionFilter { sizes, _ ->
+            val kept = AnalysisSizes.filter(sizes.map { it.width to it.height }, maxShortEdge)
+            sizes.filter { (it.width to it.height) in kept }
+        })
+        .build()
 
     private fun unbind() {
         detachObservers()
@@ -345,47 +344,66 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
 
     // ---- analysis --------------------------------------------------------------------------
     //
-    // Two loops share one camera stream:
-    //  * every frame (analysis thread): downsample the luminance, estimate camera motion against the previous
-    //    frame and push dead-reckoned quads to the tracker, so outlines stay glued to the scene (AR feel);
-    //  * whenever the decoder is idle (decode thread): copy the frame, run zxing-cpp, then carry the result
-    //    forward through the motion that happened meanwhile and publish it as a real detection.
+    // One camera stream, three threads:
+    //  * analysis (every frame): copy the crop once, downsample it, run the tracking engine, apply finished decodes,
+    //    publish outlines; hand the copied crop to the decoder when it is idle (no second copy);
+    //  * decode (whenever idle): zxing-cpp on the handed-over crop; results go back to the analysis thread, which
+    //    carries them forward from their own frame to the current one;
+    //  * overlay (every preview frame): look the outlines up by the preview frame's sensor timestamp and draw them
+    //    into that frame.
 
     private val decodeExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "mira-decode").apply { isDaemon = true } }
     private val decoder = LumaDecoder(reader)
-    private val estimator = MotionEstimator()
-    private val reckoner = DeadReckoner(MOTION_FACTOR)
     private val decodeBusy = AtomicBoolean(false)
-    private var planeBuf = ByteArray(0)
-    private val smallBufs = arrayOf(ByteArray(0), ByteArray(0))
-    private var smallIdx = 0
-    private var prevSmall: GrayImage? = null
-    private var lumaReuse: ByteArray? = null
+
+    /** A finished decode, applied by the analysis thread at its next frame. */
+    private class DecodeOutcome(
+        val frameTsNs: Long,
+        val captureMs: Long,
+        val codes: List<Triple<String, String, List<Point>>>, // text, format, upright corners
+        val biggest: Float?,
+        val decodeMs: Float,
+    )
+
+    private val decodeResults = ConcurrentLinkedQueue<DecodeOutcome>()
+
+    // Buffers: the crop the analysis thread fills, and the one the decoder returns when done (ping-pong, no copies).
+    private var cropBuf = ByteArray(0)
+    private val spareCrop = AtomicReference<ByteArray?>(null)
+    private var smallScratch = ByteArray(0)
+    private var smallOut = ByteArray(0)
 
     @Volatile private var selfTestScheduled = false
     @Volatile private var selfTestDone = false
 
-    // Instrumentation and prediction support (see DebugModels.kt).
     private val stats = StatsCollector()
-    private val velocity = VelocityEstimator()
-    private var prevCaptureNs = 0L
-
-    // Inertial prediction: gyro integration from capture time to display time, validated against vision.
     private val gyroBuffer = GyroBuffer()
     private val gyro = GyroSource(context, gyroBuffer)
-    private val calibrator = LagSearchCalibrator()
-    @Volatile private var lens: LensFacts = LensFacts.FALLBACK
-    @Volatile private var lastBufWidth = 0f
-    @Volatile private var lastUprightW = 0
-    @Volatile private var displayRotation = 0
+    private val engine = TrackingEngine(gyroBuffer)
+
     @Volatile private var fpsRangeText = "-"
+    @Volatile private var lastRaw: Map<String, List<Point>> = emptyMap()
+    @Volatile private var lastAnalysisSize = "-"
+    @Volatile private var lastTrackingSize = "-"
+    @Volatile private var lastCropText = "-"
+    @Volatile private var lastAutoZoomRatio = 0f
+    @Volatile private var lastAutoZoomAtMs = 0L
+    @Volatile private var lastResult: FrameResult? = null
+    private var lastDisplayRotation = -1
+
+    /** Smoothed capture -> analyzer delay and capture -> preview draw delay (ms), for the Compose look-ahead. */
+    @Volatile private var frameAgeMs = ASSUMED_PIPELINE_MS.toFloat()
+    @Volatile private var previewAgeMs = Float.NaN
+
     // ---- frame-synchronised outlines (CameraX OverlayEffect) ----
-    /** Geometry of the newest analysis frame: lets quads (viewfinder px) be re-expressed in any preview frame's buffer. */
+    /** Geometry of the newest analysis frame: lets upright crop px be re-expressed in any preview frame's buffer. */
     private class FrameGeom(
         val captureNs: Long,
-        val viewPerUpright: Float,
         val uprightToAnalysisBuffer: Affine,
         val analysisSensorToBuffer: Affine,
+        /** upright crop px -> viewfinder px */
+        val viewPerUprightX: Float,
+        val viewPerUprightY: Float,
         val realtimeClock: Boolean,
     )
 
@@ -394,6 +412,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private var overlayThread: HandlerThread? = null
     private var overlayEffect: OverlayEffect? = null
     private val outlineRenderer = FrameOutlineRenderer()
+    private val matrixValues = FloatArray(9)
 
     override fun setOverlayStyle(style: OverlayStyle) {
         overlayStyle = style
@@ -446,109 +465,42 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         if (_tuning.value.frameOverlay) _tuning.value = _tuning.value.copy(frameOverlay = false)
     }
 
-    /** Called on the overlay thread for every preview frame, just before it is displayed. */
+    /**
+     * Called on the overlay thread for every preview frame, just before it is displayed. The outlines are looked up
+     * for this frame's own sensor timestamp: preview and analysis frames come from the same captures, so this is an
+     * exact match (or a sub-frame interpolation) instead of a guess about pipeline latency.
+     */
     private fun drawOutlines(frame: PreviewFrame): Boolean {
         val canvas = frame.overlayCanvas
         outlineRenderer.clear(canvas)
         val tuning = _tuning.value
         if (!tuning.frameOverlay) return true
         val geom = frameGeom ?: return true
-        val state = tracker.state
-        if (state.overlays.isEmpty()) return true
-        val vw = viewWidth
-        if (vw <= 0) return true
-
-        val values = FloatArray(9)
-        frame.sensorToBufferTransform.getValues(values)
-        val toBuffer = UprightGeometry.viewToPreviewBuffer(
-            geom.viewPerUpright, geom.uprightToAnalysisBuffer, geom.analysisSensorToBuffer, Affine.fromMatrixValues(values),
-        ) ?: return true
-
-        // The quads are valid at the analysis frame's capture time; this preview frame was captured at its own time.
-        // Bridge the (small) gap with the gyro when trusted, else with the measured camera velocity.
         val frameNs = frame.timestampNanos
-        val gapMs = (frameNs - geom.captureNs) / 1_000_000f
-        val outlines = state.overlays.map { item ->
-            val moved = if (geom.realtimeClock && tuning.inertial) predictInertialNs(item.corners, geom.captureNs, frameNs) else null
-            val aimed = moved ?: item.corners.let { c ->
-                val hint = state.motion
-                val dx = hint.vx * gapMs / 1000f
-                val dy = hint.vy * gapMs / 1000f
-                if (tuning.prediction && geom.realtimeClock && kotlin.math.abs(gapMs) < 250f) c.map { Point(it.x + dx, it.y + dy) } else c
-            }
-            FrameOutline(aimed.map(toBuffer::map), item.isDocked)
+        if (geom.realtimeClock) {
+            val age = (SystemClock.elapsedRealtimeNanos() - frameNs) / 1_000_000f
+            if (age in 0f..1000f) previewAgeMs = if (previewAgeMs.isNaN()) age else previewAgeMs + (age - previewAgeMs) * 0.1f
         }
+        if (tuning.debugEnabled) stats.onPreview(SystemClock.elapsedRealtime(), (frameNs - geom.captureNs) / 1_000_000f)
+        val state = tracker.state
+        if (state.overlays.isEmpty() || viewWidth <= 0) return true
 
+        frame.sensorToBufferTransform.getValues(matrixValues)
+        val toBuffer = UprightGeometry.uprightToPreviewBuffer(
+            geom.uprightToAnalysisBuffer, geom.analysisSensorToBuffer, Affine.fromMatrixValues(matrixValues),
+        ) ?: return true
+        val quads = if (tuning.motionTracking) engine.quadsAt(frameNs) else emptyMap()
+        val outlines = state.overlays.map { item ->
+            val upright = quads[item.id] ?: item.corners.map { Point(it.x / geom.viewPerUprightX, it.y / geom.viewPerUprightY) }
+            FrameOutline(upright.map(toBuffer::map), item.isDocked)
+        }
         val crop = frame.cropRect
         val uprightW = if (Math.floorMod(frame.rotationDegrees, 180) == 90) crop.height() else crop.width()
-        val bufferPerScreenPx = uprightW.toFloat() / vw
+        val bufferPerScreenPx = uprightW.toFloat() / viewWidth
         // With the debug overlay on, in-frame outlines are green so they can be told apart from the Compose ones.
         outlineRenderer.draw(canvas, outlines, overlayStyle, bufferPerScreenPx, if (tuning.debugEnabled) 0xFF00E676.toInt() else null)
         return true
     }
-
-    private val quadPredictor = QuadPredictor { corners, fromMs, toMs -> predictInertial(corners, fromMs, toMs) }
-
-    private fun intrinsics(): Intrinsics? {
-        val vw = viewWidth.toFloat()
-        val vh = viewHeight.toFloat()
-        val rw = lastUprightW
-        if (vw <= 0f || vh <= 0f || rw <= 0 || lastBufWidth <= 0f) return null
-        val f = lens.focalPx(lastBufWidth, zoomSnapshot.ratio) * (vw / rw)
-        return Intrinsics(f, vw / 2f, vh / 2f)
-    }
-
-    /** Moves [corners] from the scene as of [fromMs] to the scene as of [toMs] using the gyro; null when not trusted. */
-    private fun predictInertial(corners: List<Point>, fromMs: Long, toMs: Long): List<Point>? =
-        predictInertialNs(corners, fromMs * 1_000_000L, toMs * 1_000_000L)
-
-    private fun predictInertialNs(corners: List<Point>, fromNs: Long, toNs: Long): List<Point>? {
-        if (!_tuning.value.inertial || useFront || calibrator.state != InertialState.Active) return null
-        // Read the gyro at the learned offset from the camera clock (see LagSearchCalibrator).
-        val lagNs = calibrator.bestOffsetMs * 1_000_000L
-        val theta = gyroBuffer.integrate(fromNs + lagNs, toNs + lagNs) ?: return null
-        val intr = intrinsics() ?: return null
-        val cam = AxisMapping.deviceToCamera(theta, displayRotation)
-        return InertialModel.rotateScene(corners, cam, intr, calibrator.gains)
-    }
-
-    /**
-     * The gyro's estimate of the motion between two frames as a similarity in *downsampled image* pixels (or null when
-     * the gyro is not trusted / has no data). Uses the learned time offset and gains.
-     */
-    private fun gyroMotion(prevNs: Long, tsNs: Long, smallWidth: Int, viewW: Float): Similarity? {
-        if (!_tuning.value.inertial || useFront || calibrator.state != InertialState.Active) return null
-        val intr = intrinsics() ?: return null
-        val lagNs = calibrator.bestOffsetMs * 1_000_000L
-        val theta = gyroBuffer.integrate(prevNs + lagNs, tsNs + lagNs) ?: return null
-        val cam = AxisMapping.deviceToCamera(theta, displayRotation)
-        val g = calibrator.gains
-        val gained = doubleArrayOf(cam[0] * g.x, cam[1] * g.y, cam[2] * g.roll)
-        val inView = InertialModel.similarityFor(gained, intr) ?: return null
-        // view px -> downsampled px: the linear part is unchanged, the translation shrinks by the scale between them.
-        val k = viewW / smallWidth
-        return Similarity(inView.a, inView.b, inView.tx / k, inView.ty / k)
-    }
-
-    /** One frame interval: compare what the gyro says happened with what vision measured. */
-    private fun calibrateGyro(prevNs: Long, tsNs: Long, measuredX: Float, measuredY: Float, measuredRoll: Float) {
-        val intr = intrinsics() ?: return
-        val rotation = displayRotation
-        calibrator.update(
-            predict = { offsetMs ->
-                val shiftNs = offsetMs * 1_000_000L
-                gyroBuffer.integrate(prevNs + shiftNs, tsNs + shiftNs)?.let { theta ->
-                    InertialModel.centreMotion(AxisMapping.deviceToCamera(theta, rotation), intr)
-                }
-            },
-            measuredX = measuredX, measuredY = measuredY, measuredRoll = measuredRoll,
-        )
-    }
-    @Volatile private var lastRaw: Map<String, List<Point>> = emptyMap()
-    @Volatile private var lastAnalysisSize = "-"
-    @Volatile private var lastCropText = "-"
-    @Volatile private var lastAutoZoomRatio = 0f
-    @Volatile private var lastAutoZoomAtMs = 0L
 
     private fun analyze(image: ImageProxy) {
         val t0 = System.nanoTime()
@@ -568,135 +520,107 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             val crop = image.cropRect
             val rotation = image.imageInfo.rotationDegrees
             val plane = image.planes[0]
-            val rowStride = plane.rowStride
-            val buffer = plane.buffer
-            val needed = rowStride * image.height
-            if (planeBuf.size < needed) planeBuf = ByteArray(needed)
-            buffer.position(0)
-            buffer.get(planeBuf, 0, minOf(buffer.remaining(), planeBuf.size))
+            if (plane.pixelStride != 1) return
+            val cw = crop.width()
+            val ch = crop.height()
+            if (cropBuf.size < cw * ch) cropBuf = ByteArray(cw * ch)
+            FramePrep.copyCrop(plane.buffer, plane.rowStride, crop.left, crop.top, cw, ch, cropBuf)
+            val (rw, rh) = FramePrep.uprightSize(cw, ch, rotation)
+            val sx = vw / rw
+            val sy = vh / rh
 
             // Capture time: the sensor timestamp when it is on the elapsedRealtime clock (checked by plausibility),
-            // otherwise arrival minus an assumed pipeline delay. The frame age is only reported when it is real.
+            // otherwise arrival minus an assumed pipeline delay. The engine itself only needs the timestamps to be
+            // monotonic and shared with the preview frames, which they are on any clock.
             val arrivalMs = SystemClock.elapsedRealtime()
             val tsNs = image.imageInfo.timestamp
             val ageNs = SystemClock.elapsedRealtimeNanos() - tsNs
             val realtimeClock = ageNs in 0..2_000_000_000L
             val captureMs = if (realtimeClock) tsNs / 1_000_000 else arrivalMs - ASSUMED_PIPELINE_MS
-            val frameAgeMs = if (realtimeClock) ageNs / 1_000_000f else null
-            val prevNs = prevCaptureNs
-            val dtMs = if (prevNs != 0L) (tsNs - prevNs) / 1_000_000f else 0f
-            prevCaptureNs = tsNs
-            displayRotation = display()?.rotation ?: 0
-            lastBufWidth = image.width.toFloat()
+            val ageMs = if (realtimeClock) ageNs / 1_000_000f else null
+            if (ageMs != null) frameAgeMs += (ageMs - frameAgeMs) * 0.1f
 
-            val (rw, rh) = PositionMapper.rotatedSize(crop.width(), crop.height(), rotation)
-            lastUprightW = rw
+            val displayRotation = display()?.rotation ?: 0
+            if (displayRotation != lastDisplayRotation) {
+                // The gyro axes map to the image differently now: the learned model no longer applies.
+                lastDisplayRotation = displayRotation
+                engine.gyroModel.reset()
+            }
+
             if (tuning.frameOverlay) {
-                val sv = FloatArray(9)
-                image.imageInfo.sensorToBufferTransformMatrix.getValues(sv)
+                image.imageInfo.sensorToBufferTransformMatrix.getValues(matrixValues)
                 frameGeom = FrameGeom(
                     captureNs = tsNs,
-                    viewPerUpright = vw / rw,
-                    uprightToAnalysisBuffer = UprightGeometry.uprightToBuffer(rotation, crop.width(), crop.height(), crop.left, crop.top),
-                    analysisSensorToBuffer = Affine.fromMatrixValues(sv),
+                    uprightToAnalysisBuffer = UprightGeometry.uprightToBuffer(rotation, cw, ch, crop.left, crop.top),
+                    analysisSensorToBuffer = Affine.fromMatrixValues(matrixValues),
+                    viewPerUprightX = sx,
+                    viewPerUprightY = sy,
                     realtimeClock = realtimeClock,
                 )
             }
             lastAnalysisSize = "${image.width}x${image.height}"
-            lastCropText = "crop ${crop.width()}x${crop.height()}+${crop.left}+${crop.top}  rot $rotation"
+            lastCropText = "crop ${cw}x$ch+${crop.left}+${crop.top}  rot $rotation"
 
-            // 1) per-frame motion tracking (can be switched off to compare against decode-only positions)
-            var downsampleMs = 0f
-            var motionMs = 0f
-            var motionOk = false
-            var gyroFallback = false
-            var inliers = 0
-            var confidence = 0f
+            fun toView(c: List<Point>) = c.map { Point(it.x * sx, it.y * sy) }
+
+            // 1) decodes that finished since the last frame
+            val outcomes = ArrayList<DecodeOutcome>()
+            while (true) outcomes += decodeResults.poll() ?: break
+
+            // 2) tracking
+            var prepMs = 0f
+            var result: FrameResult? = null
             if (tuning.motionTracking) {
-                val tD = System.nanoTime()
-                val (sw, sh) = FrameDownsampler.uprightSize(crop.width(), crop.height(), rotation, MOTION_FACTOR)
-                val idx = smallIdx xor 1
-                if (smallBufs[idx].size < sw * sh) smallBufs[idx] = ByteArray(sw * sh)
-                smallIdx = idx
-                val cur = FrameDownsampler.downsample(
-                    planeBuf, rowStride, crop.left, crop.top, crop.width(), crop.height(), rotation, MOTION_FACTOR, smallBufs[idx],
-                )
-                downsampleMs = (System.nanoTime() - tD) / 1_000_000f
-                val prev = prevSmall
-                prevSmall = cur
-                // The gyro predicts this frame's motion: it seeds the visual search (so fast moves stay within its
-                // range) and stands in for vision when vision fails (blur, flat scene, too large a jump).
-                val gyroPrior = if (prev != null && prevNs != 0L && realtimeClock) gyroMotion(prevNs, tsNs, cur.width, vw) else null
-                val tM = System.nanoTime()
-                val result = if (prev != null && prev.width == cur.width && prev.height == cur.height) {
-                    estimator.estimate(prev, cur, gyroPrior)
-                } else {
-                    null
-                }
-                motionMs = (System.nanoTime() - tM) / 1_000_000f
-                val usedGyro = result == null && gyroPrior != null
-                gyroFallback = usedGyro
-                val motion = result?.transform ?: gyroPrior
-                if (result != null) {
-                    motionOk = true
-                    inliers = result.inliers
-                    confidence = result.confidence
-                    // Camera velocity in viewfinder px/s from the image-centre displacement.
-                    val cx = cur.width / 2f
-                    val cy = cur.height / 2f
-                    val (nx, ny) = result.transform.apply(cx, cy)
-                    val sx = (nx - cx) * MOTION_FACTOR * (vw / rw)
-                    val sy = (ny - cy) * MOTION_FACTOR * (vh / rh)
-                    velocity.onShift(sx, sy, dtMs)
-                    // Vision is the ground truth only where it is good: calibrate on sharp, well-supported frames and
-                    // apply what was learned on the blurred ones where vision gives out.
-                    if (tuning.inertial && !useFront && realtimeClock && prevNs != 0L &&
-                        result.confidence >= CALIBRATION_MIN_CONFIDENCE && result.inliers >= CALIBRATION_MIN_INLIERS
-                    ) {
-                        calibrateGyro(prevNs, tsNs, sx, sy, result.transform.rotation)
-                    }
-                } else {
-                    if (usedGyro && gyroPrior != null) {
-                        // Keep the velocity estimate alive from the gyro-derived shift.
-                        val cx = cur.width / 2f
-                        val cy = cur.height / 2f
-                        velocity.onShift(
-                            (gyroPrior.applyX(cx, cy) - cx) * MOTION_FACTOR * (vw / rw),
-                            (gyroPrior.applyY(cx, cy) - cy) * MOTION_FACTOR * (vh / rh),
-                            dtMs,
-                        )
-                    } else {
-                        velocity.onFailure()
-                    }
-                }
-
-                val moved = reckoner.onMotion(motion, arrivalMs)
-                if (moved.isNotEmpty()) {
-                    val view = moved.mapValues { (_, c) -> PositionMapper.toViewCorners(c, crop.width(), crop.height(), rotation, vw, vh) }
-                    val hint = MotionHint(captureMs, velocity.vx, velocity.vy, quadPredictor)
-                    _trackerState.value = tracker.onMotion(view, hint, trusted = (result != null && result.confidence >= 0.3f) || usedGyro)
-                    if (tuning.debugEnabled) _debugQuads.value = DebugQuads(lastRaw.values.toList(), view.values.toList())
-                } else if (tuning.debugEnabled && _debugQuads.value.reckoned.isNotEmpty()) {
-                    _debugQuads.value = DebugQuads(lastRaw.values.toList(), emptyList())
-                }
-            } else {
-                prevSmall = null
-                velocity.reset()
+                val tP = System.nanoTime()
+                val factor = FramePrep.factorFor(cw, ch)
+                val n = (cw / factor) * (ch / factor)
+                if (smallScratch.size < n) smallScratch = ByteArray(n)
+                if (smallOut.size < n) smallOut = ByteArray(n)
+                val small = FramePrep.downsampleUpright(cropBuf, cw, ch, rotation, factor, smallScratch, smallOut)
+                prepMs = (System.nanoTime() - tP) / 1_000_000f
+                lastTrackingSize = "${small.width}x${small.height} (1/$factor)"
+                for (o in outcomes) engine.submitDecode(o.frameTsNs, o.codes.map { DecodedQuad(it.first, it.third) })
+                val useGyro = tuning.inertial && realtimeClock && gyro.available && !useFront
+                result = engine.onFrame(small, factor.toFloat(), tsNs, zoomSnapshot.ratio, useGyro)
+                lastResult = result
+                for (e in result.resyncErrors) stats.onResync(arrivalMs, e * sx)
             }
 
-            // 2) kick off a decode if the decoder is free
-            if (decodeBusy.compareAndSet(false, true)) {
-                val frame = LumaFrame.copyCrop(
-                    planeBuf, rowStride, crop.left, crop.top, crop.width(), crop.height(), rotation, lumaReuse,
+            // 3) the UI tracker: decodes (codes appear, dock, events), then motion (outlines move)
+            for (o in outcomes) {
+                val detections = o.codes.map { (text, format, raw) ->
+                    Detection(text, format, toView(result?.tracks?.get(text) ?: raw))
+                }
+                _trackerState.value = tracker.onFrame(Frame(vw, vh, detections))
+                applyAutoZoom(o.biggest)
+                stats.onDecode(arrivalMs, o.decodeMs, (arrivalMs - o.captureMs).toFloat())
+                lastRaw = o.codes.associate { it.first to toView(it.third) }
+            }
+            if (result != null && result.tracks.isNotEmpty()) {
+                val view = result.tracks.mapValues { (_, c) -> toView(c) }
+                val hint = MotionHint(
+                    validAtMs = captureMs,
+                    vx = result.velocityX * sx,
+                    vy = result.velocityY * sy,
+                    displayAgeMs = if (previewAgeMs.isNaN()) frameAgeMs else previewAgeMs,
                 )
-                lumaReuse = null
-                val token = reckoner.markDecodeStart()
+                _trackerState.value = tracker.onMotion(view, hint, trusted = result.trusted)
+                if (tuning.debugEnabled) _debugQuads.value = DebugQuads(lastRaw.values.toList(), view.values.toList())
+            } else if (tuning.debugEnabled && _debugQuads.value.reckoned.isNotEmpty()) {
+                _debugQuads.value = DebugQuads(lastRaw.values.toList(), emptyList())
+            }
+
+            // 4) hand this frame's crop to the decoder if it is idle (ownership moves; we take the spare buffer)
+            if (decodeBusy.compareAndSet(false, true)) {
+                val frame = LumaFrame(cropBuf, cw, ch, rotation)
+                cropBuf = spareCrop.getAndSet(null)?.takeIf { it.size >= cw * ch } ?: ByteArray(cw * ch)
                 val pass = plan.passFor(frameIndex++)
-                decodeExecutor.execute { decodeAndPublish(frame, token, pass, rw, rh, captureMs) }
+                decodeExecutor.execute { decode(frame, tsNs, captureMs, pass) }
             }
 
             stats.onAnalysis(
-                arrivalMs, (System.nanoTime() - t0) / 1_000_000f, downsampleMs, motionMs, motionOk, inliers, confidence, frameAgeMs, gyroFallback,
+                arrivalMs, (System.nanoTime() - t0) / 1_000_000f, prepMs, result?.motionMs ?: 0f, result?.source,
+                result?.inliers ?: 0, result?.confidence ?: 0f, ageMs,
             )
         } catch (_: Throwable) {
             // A bad frame must never kill the analysis loop.
@@ -705,7 +629,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         }
     }
 
-    private fun decodeAndPublish(frame: LumaFrame, token: Long, pass: DecodePass, uprightW: Int, uprightH: Int, captureMs: Long) {
+    private fun decode(frame: LumaFrame, frameTsNs: Long, captureMs: Long, pass: DecodePass) {
         try {
             val options = BarcodeReader.Options(
                 tryHarder = true,
@@ -717,43 +641,25 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
             val t0 = System.nanoTime()
             val results = decoder.decode(frame, options)
             val decodeMs = (System.nanoTime() - t0) / 1_000_000f
-            val vw = viewWidth.toFloat()
-            val vh = viewHeight.toFloat()
-            if (vw <= 0f || vh <= 0f) return
-
-            val raw = LinkedHashMap<String, List<Point>>()
-            val formats = HashMap<String, String>()
+            val seen = HashSet<String>()
+            val codes = ArrayList<Triple<String, String, List<Point>>>()
             var biggest: Float? = null
             for (r in results) {
                 val text = r.text
                 if (text.isNullOrEmpty()) continue
                 if (r.error != null && r.error?.type != BarcodeReader.ErrorType.NONE) continue
+                if (!seen.add(text)) continue
                 val p = r.position
                 val corners = listOf(p.topLeft, p.topRight, p.bottomRight, p.bottomLeft).map { Point(it.x.toFloat(), it.y.toFloat()) }
-                raw.putIfAbsent(text, corners)
-                formats.putIfAbsent(text, r.format.name)
-                val size = PositionMapper.sizeFraction(corners, uprightW, uprightH)
+                codes += Triple(text, r.format.name, corners)
+                val size = PositionMapper.sizeFraction(corners, frame.uprightWidth, frame.uprightHeight)
                 if (size > 0f) biggest = maxOf(biggest ?: 0f, size)
             }
-
-            val now = SystemClock.elapsedRealtime()
-            // Carry results forward through the motion since this frame was captured.
-            val advanced = reckoner.onDecoded(token, raw, now)
-            val resync = reckoner.lastResyncError
-            if (resync >= 0f) stats.onResync(now, resync * (vw / uprightW))
-            val detections = raw.keys.map { text ->
-                val c = advanced[text] ?: raw.getValue(text)
-                // `advanced` is in full-res upright crop space, same as zxing's positions.
-                Detection(text, formats.getValue(text), PositionMapper.scaleToView(c, uprightW, uprightH, vw, vh))
-            }
-            lastRaw = raw.mapValues { (_, c) -> PositionMapper.scaleToView(c, uprightW, uprightH, vw, vh) }
-            _trackerState.value = tracker.onFrame(Frame(vw, vh, detections))
-            applyAutoZoom(biggest)
-            stats.onDecode(now, decodeMs, (now - captureMs).toFloat())
-            lumaReuse = frame.data
+            decodeResults.add(DecodeOutcome(frameTsNs, captureMs, codes, biggest, decodeMs))
         } catch (_: Throwable) {
             // keep decoding
         } finally {
+            spareCrop.set(frame.data)
             decodeBusy.set(false)
         }
     }
@@ -773,6 +679,9 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         val tuning = _tuning.value
         val t = tracker.state
         val z = zoomSnapshot
+        val r = lastResult
+        val geom = frameGeom
+        val model = engine.gyroModel
         val base = DebugStats(
             decodePath = when {
                 !selfTestDone -> "pending"
@@ -780,36 +689,34 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                 else -> "A8 luma"
             },
             analysisResolution = lastAnalysisSize,
+            trackingResolution = lastTrackingSize,
             cropAndRotation = lastCropText,
             viewSize = "${viewWidth}x$viewHeight",
             zoomRatio = z.ratio,
             lastAutoZoom = if (lastAutoZoomAtMs == 0L) "-" else "%.2fx %.1fs ago".format(lastAutoZoomRatio, (now - lastAutoZoomAtMs) / 1000f),
             trackedCodes = t.overlays.size,
+            independentCodes = r?.locallyTracked ?: 0,
             phase = t.phase.name,
-            velocityX = velocity.vx,
-            velocityY = velocity.vy,
-            inertialState = when {
+            velocityX = (r?.velocityX ?: 0f) * (geom?.viewPerUprightX ?: 1f),
+            velocityY = (r?.velocityY ?: 0f) * (geom?.viewPerUprightY ?: 1f),
+            gyroState = when {
                 !tuning.inertial -> "off"
                 useFront -> "off (front camera)"
                 !gyro.available -> "no gyroscope"
-                else -> calibrator.state.name.lowercase()
+                model.trusted -> "active"
+                else -> "learning"
             },
-            gyroGainX = calibrator.gains.x,
-            gyroGainY = calibrator.gains.y,
-            gyroGainRoll = calibrator.gains.roll,
             gyroHz = gyroBuffer.rateHz(),
-            gyroLagMs = calibrator.bestOffsetMs.toFloat(),
-            gyroCorrX = calibrator.corrX,
-            gyroCorrY = calibrator.corrY,
-            gyroRawGainX = calibrator.rawGainX,
-            gyroRawGainY = calibrator.rawGainY,
-            focalPx = intrinsics()?.focalPx ?: 0f,
-            focalSource = lens.source,
+            gyroLagMs = model.lagMs.toFloat(),
+            gyroR2X = model.r2x,
+            gyroR2Y = model.r2y,
             fpsRange = fpsRangeText,
         )
         val snap = stats.snapshot(now, base)
-        val age = if (snap.frameAgeKnown) snap.frameAgeMsAvg else ASSUMED_PIPELINE_MS.toFloat()
-        _debugStats.value = snap.copy(appliedLeadMs = if (tuning.prediction) age + tuning.leadMs else 0f)
+        val display = if (previewAgeMs.isNaN()) frameAgeMs else previewAgeMs
+        // What the Compose layer adds right now: from the analysis frame to the preview frame on screen, plus lead.
+        val lead = if (tuning.prediction) (frameAgeMs - display + tuning.leadMs).coerceIn(0f, 150f) else 0f
+        _debugStats.value = snap.copy(appliedLeadMs = lead)
     }
 
     // ---- commands --------------------------------------------------------------------------
@@ -882,13 +789,8 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private companion object {
         const val TICK_MS = 100L
         const val STATS_EVERY_MS = 300L
-        const val CALIBRATION_MIN_CONFIDENCE = 0.75f
-        const val CALIBRATION_MIN_INLIERS = 10
 
         /** Assumed capture -> analyzer delay when the sensor clock is not comparable with elapsedRealtime. */
         const val ASSUMED_PIPELINE_MS = 60L
-
-        /** Motion is estimated on a 1/4-scale upright luminance image (480x270 for a 1080p frame). */
-        const val MOTION_FACTOR = 4
     }
 }

@@ -65,7 +65,7 @@ fun DebugOverlay(
             Text(
                 (if (expanded) "v " else "> ") + "DEBUG  " +
                     "${f(stats.analysisFps)}fps dec ${f(stats.decodeMsAvg)}ms " +
-                    "mot ${f(stats.motionOkPercent)}% age $ageText",
+                    "vis ${f(stats.visionPercent)}% age $ageText",
                 style = Mono.copy(color = AccentColor),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -75,12 +75,12 @@ fun DebugOverlay(
                 Section("Pipeline")
                 Line("analysis fps", f(stats.analysisFps))
                 Line("analysis ms", "avg ${f(stats.analysisMsAvg)} / max ${f(stats.analysisMsMax)}")
-                Line("downsample ms", f(stats.downsampleMsAvg))
-                Line("motion ms", f(stats.motionMsAvg))
-                Line("motion ok", "${f(stats.motionOkPercent)} %")
-                Line("motion via gyro", "${f(stats.motionGyroPercent)} %")
-                Line("inliers", f(stats.motionInliersAvg))
-                Line("confidence", f(stats.motionConfidenceAvg))
+                Line("prep ms", f(stats.prepMsAvg))
+                Line("tracking ms", f(stats.motionMsAvg))
+                Line("vision / gyro / coast", "${f(stats.visionPercent)} / ${f(stats.gyroPercent)} / ${f(stats.coastPercent)} %")
+                Line("inliers", f(stats.inliersAvg))
+                Line("confidence", f2(stats.confidenceAvg))
+                Line("own-motion codes", stats.independentCodes.toString())
 
                 Section("Decode")
                 Line("decode ms", "avg ${f(stats.decodeMsAvg)} / max ${f(stats.decodeMsMax)}")
@@ -90,18 +90,17 @@ fun DebugOverlay(
 
                 Section("Latency")
                 Line("frame age", "${f(stats.frameAgeMsAvg)} ms (${if (stats.frameAgeKnown) "known" else "unknown"})")
+                Line("preview vs analysis", if (stats.previewOffsetKnown) "${f(stats.previewOffsetMsAvg)} ms" else "n/a")
                 Line("applied lead", "${f(stats.appliedLeadMs)} ms")
                 Line("velocity", "vx ${f(stats.velocityX)} vy ${f(stats.velocityY)} px/s")
-                Line("inertial", stats.inertialState)
-                Line("gyro gain x/y/roll", "${f2(stats.gyroGainX)} / ${f2(stats.gyroGainY)} / ${f2(stats.gyroGainRoll)}")
-                Line("gyro corr x/y", "${f2(stats.gyroCorrX)} / ${f2(stats.gyroCorrY)}")
-                Line("gyro raw gain x/y", "${f2(stats.gyroRawGainX)} / ${f2(stats.gyroRawGainY)}")
-                Line("gyro lag (learned)", "${DebugReport.f1(stats.gyroLagMs)} ms")
+                Line("gyro", stats.gyroState)
+                Line("gyro fit R² x/y", "${f2(stats.gyroR2X)} / ${f2(stats.gyroR2Y)}")
+                Line("gyro lag (learned)", "${f(stats.gyroLagMs)} ms")
                 Line("gyro Hz", f(stats.gyroHz))
-                Line("focal", "${f(stats.focalPx)} px (${stats.focalSource})")
 
                 Section("Geometry")
                 Line("analysis", stats.analysisResolution)
+                Line("tracking", stats.trackingResolution)
                 Line("crop/rotation", stats.cropAndRotation)
                 Line("view", stats.viewSize)
                 Line("zoom", "${f(stats.zoomRatio)}x")
@@ -110,7 +109,7 @@ fun DebugOverlay(
                 Line("phase", stats.phase)
                 Line("fps range", stats.fpsRange)
                 Line("re-sync error", "avg ${f(stats.resyncErrorPxAvg)} / max ${f(stats.resyncErrorPxMax)} px")
-                Text("dead-reckoning drift at each fresh decode", style = Mono.copy(color = DimColor, fontSize = 9.sp))
+                Text("tracking drift found by each fresh decode", style = Mono.copy(color = DimColor, fontSize = 9.sp))
 
                 Section("History")
                 Sparkline("fps", stats.history.fps)
@@ -133,14 +132,6 @@ fun DebugOverlay(
                         onTuning(tuning.copy(frameOverlay = !tuning.frameOverlay))
                     }
                 }
-                Stepper("Display latency ms", "${tuning.displayLatencyMs}",
-                    onMinus = {
-                        onTuning(tuning.copy(displayLatencyMs = (tuning.displayLatencyMs - 10).coerceIn(TrackingTuning.MIN_DISPLAY_LATENCY_MS, TrackingTuning.MAX_DISPLAY_LATENCY_MS)))
-                    },
-                    onPlus = {
-                        onTuning(tuning.copy(displayLatencyMs = (tuning.displayLatencyMs + 10).coerceIn(TrackingTuning.MIN_DISPLAY_LATENCY_MS, TrackingTuning.MAX_DISPLAY_LATENCY_MS)))
-                    },
-                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Target fps (rebinds camera)", style = Mono, modifier = Modifier.weight(1f))
                     TextButton(onClick = {
@@ -166,7 +157,7 @@ fun DebugOverlay(
                     },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Analysis height", style = Mono, modifier = Modifier.weight(1f))
+                    Text("Max analysis height", style = Mono, modifier = Modifier.weight(1f))
                     TextButton(onClick = {
                         val heights = TrackingTuning.ANALYSIS_HEIGHTS
                         val next = heights[(heights.indexOf(tuning.analysisHeight) + 1).mod(heights.size)]

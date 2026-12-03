@@ -88,4 +88,15 @@ class AffineTest {
     @Test fun singularAnalysisTransformGivesNull() {
         assertNull(UprightGeometry.viewToPreviewBuffer(1f, Affine.IDENTITY, Affine(0f, 0f, 0f, 0f, 0f, 0f), Affine.IDENTITY))
     }
+
+    @Test fun uprightToPreviewBufferEqualsTheViewPathWithUnitViewScale() {
+        val upright = UprightGeometry.uprightToBuffer(90, 1280, 576, 0, 72)
+        val analysis = Affine(0.5f, 0f, 3f, 0f, 0.5f, -2f)
+        val preview = Affine(1.5f, 0f, -10f, 0f, 1.5f, 4f)
+        val a = UprightGeometry.uprightToPreviewBuffer(upright, analysis, preview)!!
+        val b = UprightGeometry.viewToPreviewBuffer(1f, upright, analysis, preview)!!
+        val p = Point(123f, 456f)
+        assertEquals(b.map(p).x, a.map(p).x, 1e-3f)
+        assertEquals(b.map(p).y, a.map(p).y, 1e-3f)
+    }
 }

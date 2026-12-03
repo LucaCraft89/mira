@@ -1,114 +1,118 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.lucacraft89.mira.core.scanner.debug
 
+import io.github.lucacraft89.mira.core.scanner.track.MotionSource
+
 /**
- * Collects pipeline timings and turns them into [DebugStats] snapshots. Windowed averages (default 2 s) so the
- * numbers react to what the user is doing now; a rolling history feeds the sparklines. Thread-safe.
+ * Collects pipeline timings and turns them into [DebugStats] snapshots. Windowed (default 2 s) so the numbers react to
+ * what the user is doing now; a rolling history feeds the sparklines. Thread-safe.
  */
 class StatsCollector(private val windowMs: Long = 2000, private val historySize: Int = DebugStats.HISTORY) {
     private class Analysis(
-        val atMs: Long, val totalMs: Float, val downsampleMs: Float, val motionMs: Float,
-        val motionOk: Boolean, val inliers: Int, val confidence: Float, val frameAgeMs: Float?,
-        val gyroFallback: Boolean,
+        val atMs: Long, val totalMs: Float, val prepMs: Float, val motionMs: Float, val source: MotionSource?,
+        val inliers: Int, val confidence: Float, val frameAgeMs: Float?,
     )
 
-    private class Decode(val atMs: Long, val decodeMs: Float, val latencyMs: Float?)
+    private class Sample(val atMs: Long, val value: Float, val extra: Float? = null)
 
-    private class Resync(val atMs: Long, val px: Float)
-
-    private val resyncs = ArrayDeque<Resync>()
     private val analyses = ArrayDeque<Analysis>()
-    private val decodes = ArrayDeque<Decode>()
+    private val decodes = ArrayDeque<Sample>() // decode ms, latency ms
+    private val resyncs = ArrayDeque<Sample>()
+    private val previews = ArrayDeque<Sample>()
     private val fpsHist = ArrayDeque<Float>()
     private val analysisHist = ArrayDeque<Float>()
     private val decodeHist = ArrayDeque<Float>()
     private val ageHist = ArrayDeque<Float>()
 
+    /** @param source null when motion tracking is off */
     @Synchronized
     fun onAnalysis(
-        nowMs: Long, totalMs: Float, downsampleMs: Float, motionMs: Float,
-        motionOk: Boolean, inliers: Int, confidence: Float, frameAgeMs: Float?,
-        gyroFallback: Boolean = false,
+        nowMs: Long, totalMs: Float, prepMs: Float, motionMs: Float, source: MotionSource?,
+        inliers: Int, confidence: Float, frameAgeMs: Float?,
     ) {
-        analyses.addLast(Analysis(nowMs, totalMs, downsampleMs, motionMs, motionOk, inliers, confidence, frameAgeMs, gyroFallback))
+        analyses.addLast(Analysis(nowMs, totalMs, prepMs, motionMs, source, inliers, confidence, frameAgeMs))
         prune(nowMs)
     }
 
     @Synchronized
     fun onDecode(nowMs: Long, decodeMs: Float, latencyMs: Float?) {
-        decodes.addLast(Decode(nowMs, decodeMs, latencyMs))
+        decodes.addLast(Sample(nowMs, decodeMs, latencyMs))
         prune(nowMs)
     }
 
-    /** Dead-reckoning drift found when a fresh decode arrived, view px. */
+    /** Tracking drift found when a fresh decode arrived, view px. */
     @Synchronized
     fun onResync(nowMs: Long, px: Float) {
-        resyncs.addLast(Resync(nowMs, px))
+        resyncs.addLast(Sample(nowMs, px))
+        prune(nowMs)
+    }
+
+    /** A preview frame was drawn [offsetMs] after (or before, negative) the newest analysed frame. */
+    @Synchronized
+    fun onPreview(nowMs: Long, offsetMs: Float) {
+        previews.addLast(Sample(nowMs, offsetMs))
         prune(nowMs)
     }
 
     @Synchronized
     fun reset() {
-        resyncs.clear()
-        analyses.clear(); decodes.clear()
+        analyses.clear(); decodes.clear(); resyncs.clear(); previews.clear()
         fpsHist.clear(); analysisHist.clear(); decodeHist.clear(); ageHist.clear()
     }
 
-    /**
-     * Fills the numeric fields of [base] (which carries the descriptive strings) from the current window and
-     * appends one point to each history series.
-     */
+    /** Fills the numeric fields of [base] (which carries the descriptive strings) and appends to each history. */
     @Synchronized
     fun snapshot(nowMs: Long, base: DebugStats): DebugStats {
         prune(nowMs)
-        val spanSec = spanSeconds(nowMs)
-        val fps = if (analyses.size >= 2) (analyses.size - 1) / spanSec else 0f
+        val span = spanSeconds(nowMs)
+        val fps = if (analyses.size >= 2) (analyses.size - 1) / span else 0f
         val aAvg = analyses.avg { it.totalMs }
-        val aMax = analyses.maxOfOrNull { it.totalMs } ?: 0f
         val ages = analyses.mapNotNull { it.frameAgeMs }
         val ageAvg = if (ages.isEmpty()) 0f else ages.average().toFloat()
-        val dAvg = decodes.avg { it.decodeMs }
-        val dMax = decodes.maxOfOrNull { it.decodeMs } ?: 0f
-        val lat = decodes.mapNotNull { it.latencyMs }
-        val ok = analyses.count { it.motionOk }
-        val okInl = analyses.filter { it.motionOk }
+        val dAvg = decodes.avg { it.value }
+        val tracked = analyses.filter { it.source != null }
+        fun pct(s: MotionSource) = if (tracked.isEmpty()) 0f else 100f * tracked.count { it.source == s } / tracked.size
+        val vision = tracked.filter { it.source == MotionSource.Vision }
+        val lat = decodes.mapNotNull { it.extra }
 
         push(fpsHist, fps); push(analysisHist, aAvg); push(decodeHist, dAvg); push(ageHist, ageAvg)
 
         return base.copy(
             analysisFps = fps,
             analysisMsAvg = aAvg,
-            analysisMsMax = aMax,
-            downsampleMsAvg = analyses.avg { it.downsampleMs },
+            analysisMsMax = analyses.maxOfOrNull { it.totalMs } ?: 0f,
+            prepMsAvg = analyses.avg { it.prepMs },
             motionMsAvg = analyses.avg { it.motionMs },
-            motionOkPercent = if (analyses.isEmpty()) 0f else 100f * ok / analyses.size,
-            motionGyroPercent = if (analyses.isEmpty()) 0f else 100f * analyses.count { it.gyroFallback } / analyses.size,
-            motionInliersAvg = if (okInl.isEmpty()) 0f else okInl.map { it.inliers }.average().toFloat(),
-            motionConfidenceAvg = if (okInl.isEmpty()) 0f else okInl.map { it.confidence }.average().toFloat(),
+            visionPercent = pct(MotionSource.Vision),
+            gyroPercent = pct(MotionSource.Gyro),
+            coastPercent = pct(MotionSource.Coast),
+            inliersAvg = if (vision.isEmpty()) 0f else vision.map { it.inliers }.average().toFloat(),
+            confidenceAvg = if (vision.isEmpty()) 0f else vision.map { it.confidence }.average().toFloat(),
             decodeMsAvg = dAvg,
-            decodeMsMax = dMax,
-            decodesPerSecond = if (decodes.size >= 1) decodes.size / spanSec.coerceAtLeast(0.001f) else 0f,
+            decodeMsMax = decodes.maxOfOrNull { it.value } ?: 0f,
+            decodesPerSecond = decodes.size / span,
             frameAgeMsAvg = ageAvg,
             frameAgeKnown = ages.isNotEmpty(),
             decodeLatencyMsAvg = if (lat.isEmpty()) 0f else lat.average().toFloat(),
+            previewOffsetMsAvg = previews.avg { it.value },
+            previewOffsetKnown = previews.isNotEmpty(),
+            resyncErrorPxAvg = resyncs.avg { it.value },
+            resyncErrorPxMax = resyncs.maxOfOrNull { it.value } ?: 0f,
             history = StatsHistory(fpsHist.toList(), analysisHist.toList(), decodeHist.toList(), ageHist.toList()),
-            resyncErrorPxAvg = if (resyncs.isEmpty()) 0f else resyncs.map { it.px.toDouble() }.average().toFloat(),
-            resyncErrorPxMax = resyncs.maxOfOrNull { it.px } ?: 0f,
         )
     }
 
     private fun spanSeconds(nowMs: Long): Float {
-        val first = analyses.firstOrNull()?.atMs ?: return 1f
-        val last = analyses.lastOrNull()?.atMs ?: return 1f
-        // With >= 2 samples use their real span; otherwise fall back to the window length.
-        val span = if (analyses.size >= 2) last - first else minOf(windowMs, nowMs - first)
+        val first = analyses.firstOrNull()?.atMs ?: return windowMs / 1000f
+        val span = if (analyses.size >= 2) analyses.last().atMs - first else minOf(windowMs, nowMs - first)
         return (span / 1000f).coerceAtLeast(0.001f)
     }
 
     private fun prune(nowMs: Long) {
+        for (d in arrayOf(decodes, resyncs, previews)) {
+            while (d.isNotEmpty() && nowMs - d.first().atMs > windowMs) d.removeFirst()
+        }
         while (analyses.isNotEmpty() && nowMs - analyses.first().atMs > windowMs) analyses.removeFirst()
-        while (decodes.isNotEmpty() && nowMs - decodes.first().atMs > windowMs) decodes.removeFirst()
-        while (resyncs.isNotEmpty() && nowMs - resyncs.first().atMs > windowMs) resyncs.removeFirst()
     }
 
     private fun push(d: ArrayDeque<Float>, v: Float) {

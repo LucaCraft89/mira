@@ -9,6 +9,7 @@ Things that cannot be proven by unit tests, and what is known. Device used so fa
   fallback is not in use. A start-up self-test guards it.
 * **Latency and tracking** (see `TRACKING.md`): frame age ~100 ms, per-frame motion tracking, gyro calibration reaches
   `active`, in-frame outline drawing is aligned, fast swings are tracked far better than the decode-only baseline.
+  *Verified on the previous tracking pipeline; the rewrite (see `TRACKING.md`) still needs a device pass.*
 * **Haptics**, picked-image viewer, swipe-to-dismiss, crosshair selection, debug overlay and report.
 * **Unified signing key**: CI builds carry the release certificate (SHA-256 `19:F0:64:38:...:57:3E`).
 
