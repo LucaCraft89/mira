@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -80,7 +81,7 @@ fun ScanViewfinder(
             },
     ) {
         backdrop?.invoke(this)
-        surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.fillMaxSize()) }
+        surfaceRequest?.let { key(it) { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.fillMaxSize()) } }
         overlay()
         val fp = focusPoint
         if (fp != null) {

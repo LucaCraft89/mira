@@ -272,6 +272,9 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
         try {
             detachObservers()
             provider.unbindAll()
+            // Drop the old request so the viewfinder tears its surface down and builds a fresh one for the new
+            // size/rotation; reusing the previous surface left a black preview after the first orientation change.
+            _surfaceRequest.value = null
             runCatching { overlayEffect?.close() }
             overlayEffect = effect
             val cam = provider.bindToLifecycle(owner, selector, group)
