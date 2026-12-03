@@ -36,12 +36,21 @@ class FramePrepTest {
         val w = 37
         val h = 23
         val crop = ByteArray(w * h) { ((it * 37 + it / w * 11) % 251).toByte() }
-        for (rot in listOf(0, 90, 180, 270)) for (f in 1..3) {
+        for (rot in listOf(0, 90, 180, 270)) for (f in 1..4) {
             val got = FramePrep.downsampleUpright(crop, w, h, rot, f)
             val want = reference(crop, w, h, rot, f)
             assertEquals("rot $rot f $f width", want.width, got.width)
             assertEquals("rot $rot f $f height", want.height, got.height)
             assertArrayEquals("rot $rot f $f", want.data, got.data.copyOf(want.width * want.height))
+        }
+    }
+
+    @Test fun everyBoxSumRoundsLikeAnIntegerDivision() {
+        // The 3x3 fast path divides by multiplication; check every attainable 9-pixel sum.
+        for (sum in 0..9 * 255) {
+            val crop = ByteArray(9) { i -> (sum / 9 + if (i < sum % 9) 1 else 0).toByte() }
+            val got = FramePrep.downsampleUpright(crop, 3, 3, 0, 3).data[0].toInt() and 0xFF
+            assertEquals("sum $sum", (sum + 4) / 9, got)
         }
     }
 

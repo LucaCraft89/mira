@@ -18,6 +18,9 @@ object FramePrep {
     /** Tracking image short edge we aim for: big enough for sub-pixel LK, small enough to stay ~1 ms. */
     const val TARGET_SHORT_EDGE = 320
 
+    /** ceil(65536 / 9): x * RECIP_9 ushr 16 == x / 9 for 0 <= x < 9 * 256 + 9. */
+    private const val RECIP_9 = 7282
+
     fun factorFor(cropWidth: Int, cropHeight: Int, target: Int = TARGET_SHORT_EDGE): Int =
         max(1, (minOf(cropWidth, cropHeight).toFloat() / target).roundToInt())
 
@@ -90,6 +93,24 @@ object FramePrep {
                     dst[o++] = ((v + 2) shr 2).toByte()
                     i0 += 2
                     i1 += 2
+                }
+            }
+            return
+        }
+        if (f == 3) {
+            for (oy in 0 until sh) {
+                var i0 = (offY + 3 * oy) * stride + offX
+                var i1 = i0 + stride
+                var i2 = i1 + stride
+                var o = oy * sw
+                for (ox in 0 until sw) {
+                    val v = (src[i0].toInt() and 0xFF) + (src[i0 + 1].toInt() and 0xFF) + (src[i0 + 2].toInt() and 0xFF) +
+                        (src[i1].toInt() and 0xFF) + (src[i1 + 1].toInt() and 0xFF) + (src[i1 + 2].toInt() and 0xFF) +
+                        (src[i2].toInt() and 0xFF) + (src[i2 + 1].toInt() and 0xFF) + (src[i2 + 2].toInt() and 0xFF)
+                    dst[o++] = (((v + 4) * RECIP_9) ushr 16).toByte() // (v + 4) / 9 without a division
+                    i0 += 3
+                    i1 += 3
+                    i2 += 3
                 }
             }
             return

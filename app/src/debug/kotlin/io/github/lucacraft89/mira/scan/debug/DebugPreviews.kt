@@ -33,7 +33,8 @@ object FakeDebug {
         viewSize = "1080x2400", zoomRatio = 2f, lastAutoZoom = "1.0 -> 2.0", trackedCodes = 1, phase = "Tracking",
         velocityX = 120f, velocityY = -35f, appliedLeadMs = 6f,
         gyroState = "active", gyroR2X = 0.97f, gyroR2Y = 0.95f, gyroLagMs = 20f, gyroHz = 200f,
-        resyncErrorPxAvg = 1.5f, resyncErrorPxMax = 4f,
+        resyncErrorPxAvg = 1.5f, resyncErrorPxMedian = 1.1f, resyncErrorPxMax = 4f, resyncCount = 24,
+        pointsAvg = 44f, missFewPointsPercent = 4f, missNoConsensusPercent = 1f, missLowConfidencePercent = 1f,
         fpsRange = "30-30",
         history = StatsHistory(wave(30f, 2f), wave(11f, 4f), wave(38f, 12f), wave(45f, 6f)),
     )

@@ -73,7 +73,7 @@ class SimCode(
 }
 
 /** Procedural, tileable background texture (value noise octaves plus random blocks), 8-bit. */
-class Texture(val size: Int = 1024, seed: Int = 7) {
+class Texture(val size: Int = 1024, seed: Int = 7, amplitude: Float = 1f) {
     val data = ByteArray(size * size)
 
     init {
@@ -106,7 +106,7 @@ class Texture(val size: Int = 1024, seed: Int = 7) {
             val v = if (r.nextBoolean()) 60f else -60f
             for (y in y0 until y0 + h) for (x in x0 until x0 + w) acc[(y % size) * size + (x % size)] += v
         }
-        for (i in acc.indices) data[i] = (128f + acc[i]).toInt().coerceIn(0, 255).toByte()
+        for (i in acc.indices) data[i] = (128f + acc[i] * amplitude).toInt().coerceIn(0, 255).toByte()
     }
 
     private fun smooth(t: Float) = t * t * (3 - 2 * t)
@@ -154,6 +154,14 @@ class SimScene(
     /** Image contrast (1 = normal, near 0 = washed out / fogged, which defeats vision). */
     val contrast: (Double) -> Double = { 1.0 },
     private val noiseSeed: Int = 3,
+    /**
+     * Rolling shutter: sensor row r of the plane starts exposing `readout * r / planeHeight` s after the frame
+     * timestamp. Real phones read out in ~10-30 ms; it shears and stretches moving images, which a similarity model
+     * cannot describe exactly.
+     */
+    val readout: Double = 0.0,
+    /** Sensor noise amplitude (uniform, +-), full-resolution grey levels. */
+    private val noiseAmp: Int = 2,
 ) {
     private val start = camera(0.0)
     private val noise = Random(noiseSeed)
@@ -174,22 +182,29 @@ class SimScene(
         for (sy in 0 until s.cropHeight) {
             val row = (s.cropTop + sy) * s.rowStride + s.cropLeft
             for (sx in 0 until s.cropWidth) {
-                val v = (128 + (acc[sy * s.cropWidth + sx] / n - 128) * k).toInt() + (noise.nextInt(5) - 2)
+                val v = (128 + (acc[sy * s.cropWidth + sx] / n - 128) * k).toInt() + (noise.nextInt(2 * noiseAmp + 1) - noiseAmp)
                 plane[row + sx] = v.coerceIn(0, 255).toByte()
             }
         }
         return plane
     }
 
-    private fun renderInto(t: Double) {
+    private fun renderInto(t0: Double) {
         val s = sensor
-        val cam = camera(t)
         val cw = s.uprightWidth / 2.0
         val ch = s.uprightHeight / 2.0
-        val codePoses = codes.map { it.poseFor(cam, t, start) }
-        val inv = inverse(cam)
-        val codeInv = codePoses.map { inverse(it) }
+        var cam = camera(t0)
+        var codePoses = codes.map { it.poseFor(cam, t0, start) }
+        var inv = inverse(cam)
+        var codeInv = codePoses.map { inverse(it) }
         for (sy in 0 until s.cropHeight) {
+            if (readout > 0) {
+                val t = t0 + rowDelay(sy)
+                cam = camera(t)
+                codePoses = codes.map { it.poseFor(cam, t, start) }
+                inv = inverse(cam)
+                codeInv = codePoses.map { inverse(it) }
+            }
             for (sx in 0 until s.cropWidth) {
                 val (ux, uy) = sensorToUpright(sx, sy)
                 val dx = ux + 0.5 - cw
@@ -223,23 +238,45 @@ class SimScene(
         else -> sx to sy
     }
 
+    /** Readout delay of crop row [sy] (sensor orientation) after the frame timestamp. */
+    private fun rowDelay(sy: Int): Double = readout * (sensor.cropTop + sy) / sensor.planeHeight
+
+    /** Sensor crop row on which upright point ([ux], [uy]) lies. */
+    private fun sensorRow(ux: Double, uy: Double): Int = when (Math.floorMod(sensor.rotation, 360)) {
+        90 -> sensor.cropHeight - 1 - ux.toInt()
+        180 -> sensor.cropHeight - 1 - uy.toInt()
+        270 -> ux.toInt()
+        else -> uy.toInt()
+    }.coerceIn(0, sensor.cropHeight - 1)
+
     /** When the frame stamped [t] shows the scene: mid-exposure (a blurred code is seen at its blur centroid). */
     fun seenAt(t: Double): Double = t + exposure(t) / 2
 
-    /** Ground-truth corners (upright crop px) of every code in the frame stamped [t]. */
+    /**
+     * Ground-truth corners (upright crop px) of every code in the frame stamped [t]: where each corner appears in
+     * the image, i.e. at the time its own sensor row was exposed when there is a rolling shutter.
+     */
     fun truth(frameT: Double): Map<String, List<Point>> {
-        val t = seenAt(frameT)
-        val cam = camera(t)
+        val base = seenAt(frameT)
         val cw = sensor.uprightWidth / 2.0
         val ch = sensor.uprightHeight / 2.0
-        return codes.associate { c ->
-            val p = c.poseFor(cam, t, start)
+        fun cornerAt(c: SimCode, idx: Int, t: Double): Pair<Double, Double> {
+            val p = c.poseFor(camera(t), t, start)
             val co = cos(p.angle) * p.scale
             val si = sin(p.angle) * p.scale
-            c.text to c.worldCorners().map { (wx, wy) ->
-                val dx = wx - p.cx
-                val dy = wy - p.cy
-                Point((cw + co * dx - si * dy).toFloat(), (ch + si * dx + co * dy).toFloat())
+            val (wx, wy) = c.worldCorners()[idx]
+            val dx = wx - p.cx
+            val dy = wy - p.cy
+            return (cw + co * dx - si * dy) to (ch + si * dx + co * dy)
+        }
+        return codes.associate { c ->
+            c.text to (0 until 4).map { i ->
+                var (x, y) = cornerAt(c, i, base)
+                if (readout > 0) repeat(2) { // fixed point: the row depends on the position
+                    val q = cornerAt(c, i, base + rowDelay(sensorRow(x, y)))
+                    x = q.first; y = q.second
+                }
+                Point(x.toFloat(), y.toFloat())
             }
         }
     }

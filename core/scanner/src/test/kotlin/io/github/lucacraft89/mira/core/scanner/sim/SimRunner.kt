@@ -5,6 +5,7 @@ import io.github.lucacraft89.mira.core.scanner.inertial.GyroBuffer
 import io.github.lucacraft89.mira.core.scanner.tracker.Point
 import kotlin.math.PI
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -35,6 +36,8 @@ class SimGyro(
     private val rateHz: Double = 400.0,
     private val noise: Double = 0.01,
     seed: Int = 11,
+    /** Part of the camera's pan (world units over time) that is hand *translation*: the gyroscope cannot see it. */
+    private val hidden: ((Double) -> Pair<Double, Double>)? = null,
 ) {
     private val r = Random(seed)
     private var nextT = 0.0
@@ -55,8 +58,10 @@ class SimGyro(
         val a = scene.camera(t)
         val b = scene.camera(t + h)
         // Where the world point at the centre at t appears at t + h, relative to the centre.
-        val dx = a.cx - b.cx
-        val dy = a.cy - b.cy
+        val ha = hidden?.invoke(t) ?: (0.0 to 0.0)
+        val hb = hidden?.invoke(t + h) ?: (0.0 to 0.0)
+        val dx = (a.cx - ha.first) - (b.cx - hb.first)
+        val dy = (a.cy - ha.second) - (b.cy - hb.second)
         val c = kotlin.math.cos(b.angle) * b.scale
         val s = sin(b.angle) * b.scale
         val w = scene.sensor.uprightWidth
@@ -91,15 +96,17 @@ data class Scenario(
     /** Above this image speed (px/s) a decode fails (motion blur). */
     val decodeSpeedLimit: Double = 900.0,
     val decodeSuccess: Double = 0.9,
+    /** Camera translation the gyro does not see (see [SimGyro]). */
+    val gyroHidden: ((Double) -> Pair<Double, Double>)? = null,
 )
 
 object SimRunner {
     const val BASE_NS = 5_000_000_000L
 
-    fun run(scenario: Scenario, pipelineFactory: (GyroBuffer) -> SimPipeline): SimResult {
+    fun run(scenario: Scenario, onError: ((frame: Int, err: Double) -> Unit)? = null, pipelineFactory: (GyroBuffer) -> SimPipeline): SimResult {
         val scene = scenario.scene()
         val gyroBuffer = GyroBuffer()
-        val gyro = SimGyro(scene)
+        val gyro = SimGyro(scene, hidden = scenario.gyroHidden)
         val pipeline = pipelineFactory(gyroBuffer)
         val rnd = Random(42)
         val plane = ByteArray(scene.sensor.rowStride * scene.sensor.planeHeight)
@@ -147,6 +154,7 @@ object SimRunner {
                 val q = quads[id]
                 if (q == null) { lost++; continue }
                 errs += cornerError(q, corners)
+                onError?.invoke(k, errs.last())
                 preview[id]?.let { previewErrs += cornerError(it, previewTruth.getValue(id)) }
             }
         }
@@ -177,10 +185,13 @@ object SimRunner {
 
 /** The scripted scenarios every tracking pipeline is measured on. World centre (512, 512); code 200 px. */
 object Scenarios {
-    private fun code(text: String = "A", x: Double = 512.0, y: Double = 512.0, seed: Int = 1, parallax: Double = 1.0, own: (Double) -> Pair<Double, Double> = { 0.0 to 0.0 }) =
-        SimCode(text, x, y, 200.0, seed, parallax, own)
+    private fun code(text: String = "A", x: Double = 512.0, y: Double = 512.0, seed: Int = 1, parallax: Double = 1.0, own: (Double) -> Pair<Double, Double> = { 0.0 to 0.0 }, size: Double = 200.0) =
+        SimCode(text, x, y, size, seed, parallax, own)
 
-    private fun osc(a: Double, f: Double, t: Double, phase: Double = 0.0) = a * sin(2 * PI * f * t + phase)
+    /** Deterministic ~30% of frames, in runs of one or two. */
+    private fun missed(frame: Int): Boolean = ((frame * 7919L + 13) % 10).toInt() < 3
+
+        private fun osc(a: Double, f: Double, t: Double, phase: Double = 0.0) = a * sin(2 * PI * f * t + phase)
 
     val ALL = listOf(
         Scenario("static", { SimScene(codes = listOf(code()), camera = { t -> Pose(512 + osc(0.6, 7.0, t), 512 + osc(0.6, 5.0, t, 1.0)) }) }),
@@ -202,6 +213,43 @@ object Scenarios {
             // Half a second of washed-out, featureless frames mid-swing: only the gyro knows where the code went.
             val cam = { t: Double -> Pose(512 + osc(140.0, 0.7, t), 512 + osc(70.0, 0.5, t, 0.4)) }
             SimScene(codes = listOf(code()), camera = cam, contrast = { t -> if (t in 2.0..2.5) 0.02 else 1.0 })
+        }, frames = 150),
+        // Hand-held, like the field: rolling shutter, more sensor noise, a low-texture "paper" background with several
+        // codes, uneven motion (slow drift + bursts).
+        Scenario("handheld-paper", {
+            SimScene(
+                codes = listOf(
+                    code("A", 420.0, 380.0, seed = 1, size = 150.0), code("B", 620.0, 400.0, seed = 2, size = 150.0),
+                    code("C", 430.0, 650.0, seed = 3, size = 150.0), code("D", 640.0, 660.0, seed = 4, size = 150.0),
+                ),
+                camera = { t -> Pose(530 + osc(90.0, 0.7, t) + osc(25.0, 2.3, t), 520 + osc(70.0, 0.55, t, 0.4) + osc(20.0, 1.9, t), osc(0.04, 0.6, t)) },
+                texture = Texture(amplitude = 0.12f), readout = 0.025, noiseAmp = 6,
+            )
+        }, frames = 150),
+        Scenario("rolling-shutter-pan", {
+            SimScene(codes = listOf(code()), camera = { t -> Pose(512 + osc(150.0, 1.2, t), 512 + osc(120.0, 0.9, t, 0.7)) }, readout = 0.025, noiseAmp = 4)
+        }),
+        // Like the field reports: hand translation the gyro cannot see (its fit tops out around R² 0.5-0.7) and vision
+        // missing about 30% of frames, one or two at a time, in the middle of the motion.
+        Scenario("handheld-misses", {
+            SimScene(
+                codes = listOf(code()),
+                camera = { t -> Pose(512 + osc(140.0, 0.7, t) + osc(45.0, 1.3, t), 512 + osc(70.0, 0.5, t, 0.4) + osc(40.0, 1.1, t, 2.0)) },
+                contrast = { t -> if (t > 1.0 && missed((t * 30).roundToInt())) 0.02 else 1.0 },
+            )
+        }, frames = 150, gyroHidden = { t -> osc(45.0, 1.3, t) to osc(40.0, 1.1, t, 2.0) }),
+        // A sheet of small codes (QR modules finer than a tracking pixel) with gentle hand motion, like the field
+        // report with 4-5 codes in view.
+        Scenario("small-codes", {
+            SimScene(
+                codes = listOf(
+                    code("A", 470.0, 430.0, seed = 1, size = 80.0), code("B", 560.0, 430.0, seed = 2, size = 80.0),
+                    code("C", 470.0, 560.0, seed = 3, size = 80.0), code("D", 560.0, 560.0, seed = 4, size = 80.0),
+                    code("E", 515.0, 680.0, seed = 5, size = 80.0),
+                ),
+                camera = { t -> Pose(515 + osc(30.0, 0.4, t) + osc(4.0, 2.1, t), 550 + osc(25.0, 0.3, t, 1.0) + osc(4.0, 1.7, t), osc(0.03, 0.35, t)) },
+                texture = Texture(amplitude = 0.3f), readout = 0.02, noiseAmp = 5,
+            )
         }, frames = 150),
         Scenario("two-codes", {
             SimScene(

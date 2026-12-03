@@ -24,8 +24,12 @@ data class EngineConfig(
     val localRefine: Boolean = true,
     /** Never extrapolate a preview lookup further than this past the newest analysis frame. */
     val maxExtrapolationMs: Long = 100,
-    /** Velocity decay per frame while coasting without any motion measurement. */
-    val coastDecay: Float = 0.7f,
+    /**
+     * Velocity decay per frame while coasting without any motion measurement. Field reports show vision missing
+     * single frames in the middle of smooth motion, where keeping most of the velocity is right; longer gaps still
+     * decay to rest.
+     */
+    val coastDecay: Float = 0.85f,
 )
 
 /** What one analysis frame produced. Quads are in upright full-resolution crop px. */
@@ -39,11 +43,14 @@ class FrameResult(
     val confidence: Float,
     /** Codes whose own motion was measured this frame (vs. carried by the global motion). */
     val locallyTracked: Int,
+    /** Points vision tracked this frame, and why vision was not used ([VisionMiss.None] when it was). */
+    val points: Int,
+    val visionMiss: VisionMiss,
     /** Smoothed scene velocity at the image centre, full-res px/s. */
     val velocityX: Float,
     val velocityY: Float,
-    /** Drift found when decodes were applied this frame (full-res px, one per already-tracked code). */
-    val resyncErrors: List<Float>,
+    /** Drift found when decodes were applied this frame: (code text, full-res px), one per already-tracked code. */
+    val resyncErrors: List<Pair<String, Float>>,
     val motionMs: Float,
 )
 
@@ -97,6 +104,13 @@ class TrackingEngine(
     private var fullWidth = 0f
 
     private var lastStep: Similarity? = null
+
+    /**
+     * Motion the gyro model did not explain on the last vision frame (dx/W, dy/W, dθ; mostly hand translation, which
+     * a gyroscope cannot sense). Added to gyro predictions, and decayed like a coasting velocity while vision is out,
+     * so a partly-explaining gyro still beats coasting and never does worse than it.
+     */
+    private var residual: DoubleArray? = null
     private var lastDtNs = 0L
     private var vx = 0f
     private var vy = 0f
@@ -118,6 +132,7 @@ class TrackingEngine(
         pending.clear()
         hasPrev = false
         lastStep = null
+        residual = null
         vx = 0f
         vy = 0f
         gyroModel.reset()
@@ -153,19 +168,27 @@ class TrackingEngine(
         val gyroOk = useGyro && gyro != null
 
         // 1) global motion, seeded by the best available prior
-        val gyroStep = if (gyroOk) gyroModel.predict(gyro!!, prevTs, timestampNs)?.let { toStep(it, cx, cy, zoom) } else null
+        val gyroPred = if (gyroOk) gyroModel.predict(gyro!!, prevTs, timestampNs) else null
+        val gyroStep = gyroPred?.let { p -> toStep(residual?.let { r -> DoubleArray(3) { p[it] + r[it] } } ?: p, cx, cy, zoom) }
         val velocityPrior = lastStep?.let { s -> if (lastDtNs > 0) s.fraction(dtNs.toFloat() / lastDtNs) else s }
         val prior = gyroStep ?: velocityPrior
         val vision = global.estimate(prevPyr, curPyr, prior) ?: if (prior != null) global.estimate(prevPyr, curPyr, null) else null
         val visionOk = vision != null && vision.confidence >= MIN_CONFIDENCE
+        val miss = when {
+            visionOk -> VisionMiss.None
+            vision != null -> VisionMiss.LowConfidence
+            else -> global.lastMiss
+        }
+        val points = global.lastTracked
 
-        if (vision != null && gyroOk && vision.confidence >= GYRO_LEARN_CONFIDENCE) {
-            val t = vision.transform
+        if (visionOk) {
+            val t = vision!!.transform
             val k = scale / (fullWidth * zoom)
-            gyroModel.observe(
-                gyro!!, prevTs, timestampNs,
-                doubleArrayOf(((t.applyX(cx, cy) - cx) * k).toDouble(), ((t.applyY(cx, cy) - cy) * k).toDouble(), t.rotation.toDouble()),
-            )
+            val measured = doubleArrayOf(((t.applyX(cx, cy) - cx) * k).toDouble(), ((t.applyY(cx, cy) - cy) * k).toDouble(), t.rotation.toDouble())
+            residual = gyroPred?.let { p -> DoubleArray(3) { measured[it] - p[it] } }
+            if (gyroOk && vision.confidence >= GYRO_LEARN_CONFIDENCE) gyroModel.observe(gyro!!, prevTs, timestampNs, measured)
+        } else {
+            residual?.let { r -> for (i in 0 until 3) r[i] *= config.coastDecay.toDouble() }
         }
 
         val (step, source) = when {
@@ -221,7 +244,7 @@ class TrackingEngine(
         }
         prevTs = timestampNs
         val trusted = (source == MotionSource.Vision) || source == MotionSource.Gyro
-        return result(timestampNs, source, trusted, vision, local, resync, t0)
+        return result(timestampNs, source, trusted, vision, local, resync, t0, points, miss)
     }
 
     /** Must hold [lock] or be on the analysis thread before any reader exists. */
@@ -233,9 +256,9 @@ class TrackingEngine(
     }
 
     /** Applies queued decodes against the history; returns the re-sync drift of already-tracked codes. */
-    private fun applyDecodes(): List<Float> {
+    private fun applyDecodes(): List<Pair<String, Float>> {
         if (pending.isEmpty()) return emptyList()
-        val errors = ArrayList<Float>()
+        val errors = ArrayList<Pair<String, Float>>()
         synchronized(lock) {
             while (true) {
                 val (ts, codes) = pending.poll() ?: break
@@ -253,7 +276,7 @@ class TrackingEngine(
                     if (t == null) {
                         tracks[code.text] = Track(code.text, c, ts)
                     } else {
-                        errors += Quads.centroidDistance(t.corners, c)
+                        errors += code.text to Quads.centroidDistance(t.corners, c)
                         t.corners = c
                         t.lastDecodeNs = maxOf(t.lastDecodeNs, ts)
                     }
@@ -310,7 +333,10 @@ class TrackingEngine(
         return Similarity.aboutPoint(cx, cy, m[2].toFloat(), 1f, (m[0] * k).toFloat(), (m[1] * k).toFloat())
     }
 
-    private fun result(ts: Long, source: MotionSource, trusted: Boolean, vision: MotionResult?, local: Int, resync: List<Float>, t0: Long) =
+    private fun result(
+        ts: Long, source: MotionSource, trusted: Boolean, vision: MotionResult?, local: Int, resync: List<Pair<String, Float>>, t0: Long,
+        points: Int = 0, miss: VisionMiss = VisionMiss.None,
+    ) =
         FrameResult(
             timestampNs = ts,
             tracks = tracks(),
@@ -319,6 +345,8 @@ class TrackingEngine(
             inliers = vision?.inliers ?: 0,
             confidence = vision?.confidence ?: 0f,
             locallyTracked = local,
+            points = points,
+            visionMiss = miss,
             velocityX = vx,
             velocityY = vy,
             resyncErrors = resync,

@@ -63,7 +63,7 @@ class TrackingEngineTest {
         e.submitDecode(ts(5), listOf(DecodedQuad("A", off)))
         val r = e.onFrame(frame(7), 2f, ts(7))
         assertEquals(1, r.resyncErrors.size)
-        assertEquals(7f, r.resyncErrors[0], 0.6f)
+        assertEquals(7f, r.resyncErrors[0].second, 0.6f)
         assertQuad(quad(7).map { Point(it.x + 7f, it.y) }, r.tracks["A"]) // the decode wins
     }
 
@@ -105,8 +105,9 @@ class TrackingEngineTest {
         val moved1 = r1.tracks.getValue("A")[0].x - before[0].x
         val r2 = e.onFrame(frame(7, flat = true), 2f, ts(7))
         val moved2 = r2.tracks.getValue("A")[0].x - r1.tracks.getValue("A")[0].x
-        assertEquals(2f * STEP * 0.7f, moved1, 0.3f)
-        assertEquals(moved1 * 0.7f, moved2, 0.3f)
+        val decay = EngineConfig().coastDecay
+        assertEquals(2f * STEP * decay, moved1, 0.3f)
+        assertEquals(moved1 * decay, moved2, 0.3f)
     }
 
     @Test fun aNewFrameSizeStartsOver() {

@@ -24,12 +24,18 @@ class GlobalMotion(
     var lastTracked = 0
         private set
 
+    /** Why the last call returned null ([VisionMiss.None] when it did not). */
+    var lastMiss = VisionMiss.None
+        private set
+
     /**
      * @param prior expected motion (gyro or constant velocity) used as each point's starting displacement; null = 0
      */
     fun estimate(prev: Pyramid, cur: Pyramid, prior: Similarity?): MotionResult? {
         val w = prev.width
         val h = prev.height
+        lastMiss = VisionMiss.FewPoints
+        lastTracked = 0
         if (min(w, h) < 32 || prev.width != cur.width || prev.height != cur.height) return null
         val cols = max(2, sqrt(cellsTarget * w.toFloat() / h).roundToInt())
         val rows = max(2, (cellsTarget.toFloat() / cols).roundToInt())
@@ -63,9 +69,23 @@ class GlobalMotion(
         }
         lastTracked = n
         val minIn = max(6, (0.3f * n).toInt())
+        if (n < minIn) return null
         val short = min(w, h).toFloat()
-        return fit.fit(n, inlierThreshold, minIn, 0.15f * short, 0.08f * short)
+        val r = fit.fit(n, inlierThreshold, minIn, 0.15f * short, 0.08f * short)
+        lastMiss = if (r == null) VisionMiss.NoConsensus else VisionMiss.None
+        return r
     }
+}
+
+/** Why vision gave no usable motion for a frame. */
+enum class VisionMiss {
+    None,
+    /** Too few textured points could be tracked (flat scene, heavy blur, washed out, or too fast for the search). */
+    FewPoints,
+    /** Points were tracked but no single motion fits enough of them (a non-rigid scene, flicker, moiré). */
+    NoConsensus,
+    /** A motion was found but with too little support to trust. */
+    LowConfidence,
 }
 
 /** A code's measured motion: its own similarity fit (when well conditioned) and its median offset from a reference. */

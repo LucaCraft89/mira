@@ -78,6 +78,8 @@ fun DebugOverlay(
                 Line("prep ms", f(stats.prepMsAvg))
                 Line("tracking ms", f(stats.motionMsAvg))
                 Line("vision / gyro / coast", "${f(stats.visionPercent)} / ${f(stats.gyroPercent)} / ${f(stats.coastPercent)} %")
+                Line("misses pts/cons/weak", "${f(stats.missFewPointsPercent)} / ${f(stats.missNoConsensusPercent)} / ${f(stats.missLowConfidencePercent)} %")
+                Line("points", f(stats.pointsAvg))
                 Line("inliers", f(stats.inliersAvg))
                 Line("confidence", f2(stats.confidenceAvg))
                 Line("own-motion codes", stats.independentCodes.toString())
@@ -108,7 +110,8 @@ fun DebugOverlay(
                 Line("tracked codes", stats.trackedCodes.toString())
                 Line("phase", stats.phase)
                 Line("fps range", stats.fpsRange)
-                Line("re-sync error", "avg ${f(stats.resyncErrorPxAvg)} / max ${f(stats.resyncErrorPxMax)} px")
+                Line("re-sync error", "avg ${f(stats.resyncErrorPxAvg)} / med ${f(stats.resyncErrorPxMedian)} / max ${f(stats.resyncErrorPxMax)} px")
+                Line("re-sync 1D", "avg ${f(stats.linearResyncPxAvg)} px (n=${stats.linearResyncCount})")
                 Text("tracking drift found by each fresh decode", style = Mono.copy(color = DimColor, fontSize = 9.sp))
 
                 Section("History")

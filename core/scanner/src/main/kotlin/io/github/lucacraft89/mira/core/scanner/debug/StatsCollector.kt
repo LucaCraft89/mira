@@ -2,6 +2,7 @@
 package io.github.lucacraft89.mira.core.scanner.debug
 
 import io.github.lucacraft89.mira.core.scanner.track.MotionSource
+import io.github.lucacraft89.mira.core.scanner.track.VisionMiss
 
 /**
  * Collects pipeline timings and turns them into [DebugStats] snapshots. Windowed (default 2 s) so the numbers react to
@@ -10,7 +11,7 @@ import io.github.lucacraft89.mira.core.scanner.track.MotionSource
 class StatsCollector(private val windowMs: Long = 2000, private val historySize: Int = DebugStats.HISTORY) {
     private class Analysis(
         val atMs: Long, val totalMs: Float, val prepMs: Float, val motionMs: Float, val source: MotionSource?,
-        val inliers: Int, val confidence: Float, val frameAgeMs: Float?,
+        val inliers: Int, val confidence: Float, val frameAgeMs: Float?, val points: Int, val miss: VisionMiss,
     )
 
     private class Sample(val atMs: Long, val value: Float, val extra: Float? = null)
@@ -18,19 +19,23 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
     private val analyses = ArrayDeque<Analysis>()
     private val decodes = ArrayDeque<Sample>() // decode ms, latency ms
     private val resyncs = ArrayDeque<Sample>()
+    private val linearResyncs = ArrayDeque<Sample>()
     private val previews = ArrayDeque<Sample>()
     private val fpsHist = ArrayDeque<Float>()
     private val analysisHist = ArrayDeque<Float>()
     private val decodeHist = ArrayDeque<Float>()
     private val ageHist = ArrayDeque<Float>()
 
-    /** @param source null when motion tracking is off */
+    /**
+     * @param source null when motion tracking is off
+     * @param points points vision tracked; [miss] why vision was not used
+     */
     @Synchronized
     fun onAnalysis(
         nowMs: Long, totalMs: Float, prepMs: Float, motionMs: Float, source: MotionSource?,
-        inliers: Int, confidence: Float, frameAgeMs: Float?,
+        inliers: Int, confidence: Float, frameAgeMs: Float?, points: Int = 0, miss: VisionMiss = VisionMiss.None,
     ) {
-        analyses.addLast(Analysis(nowMs, totalMs, prepMs, motionMs, source, inliers, confidence, frameAgeMs))
+        analyses.addLast(Analysis(nowMs, totalMs, prepMs, motionMs, source, inliers, confidence, frameAgeMs, points, miss))
         prune(nowMs)
     }
 
@@ -40,10 +45,10 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
         prune(nowMs)
     }
 
-    /** Tracking drift found when a fresh decode arrived, view px. */
+    /** Tracking drift found when a fresh decode arrived, view px. [linear]: a 1D barcode (see `CodeFormats`). */
     @Synchronized
-    fun onResync(nowMs: Long, px: Float) {
-        resyncs.addLast(Sample(nowMs, px))
+    fun onResync(nowMs: Long, px: Float, linear: Boolean = false) {
+        (if (linear) linearResyncs else resyncs).addLast(Sample(nowMs, px))
         prune(nowMs)
     }
 
@@ -56,7 +61,7 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
 
     @Synchronized
     fun reset() {
-        analyses.clear(); decodes.clear(); resyncs.clear(); previews.clear()
+        analyses.clear(); decodes.clear(); resyncs.clear(); linearResyncs.clear(); previews.clear()
         fpsHist.clear(); analysisHist.clear(); decodeHist.clear(); ageHist.clear()
     }
 
@@ -74,6 +79,8 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
         fun pct(s: MotionSource) = if (tracked.isEmpty()) 0f else 100f * tracked.count { it.source == s } / tracked.size
         val vision = tracked.filter { it.source == MotionSource.Vision }
         val lat = decodes.mapNotNull { it.extra }
+        fun miss(m: VisionMiss) = if (tracked.isEmpty()) 0f else 100f * tracked.count { it.source != null && it.miss == m } / tracked.size
+        val sortedResync = resyncs.map { it.value }.sorted()
 
         push(fpsHist, fps); push(analysisHist, aAvg); push(decodeHist, dAvg); push(ageHist, ageAvg)
 
@@ -96,8 +103,16 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
             decodeLatencyMsAvg = if (lat.isEmpty()) 0f else lat.average().toFloat(),
             previewOffsetMsAvg = previews.avg { it.value },
             previewOffsetKnown = previews.isNotEmpty(),
+            pointsAvg = tracked.avg { it.points.toFloat() },
+            missFewPointsPercent = miss(VisionMiss.FewPoints),
+            missNoConsensusPercent = miss(VisionMiss.NoConsensus),
+            missLowConfidencePercent = miss(VisionMiss.LowConfidence),
             resyncErrorPxAvg = resyncs.avg { it.value },
-            resyncErrorPxMax = resyncs.maxOfOrNull { it.value } ?: 0f,
+            resyncErrorPxMedian = if (sortedResync.isEmpty()) 0f else sortedResync[sortedResync.size / 2],
+            resyncErrorPxMax = sortedResync.lastOrNull() ?: 0f,
+            resyncCount = resyncs.size,
+            linearResyncPxAvg = linearResyncs.avg { it.value },
+            linearResyncCount = linearResyncs.size,
             history = StatsHistory(fpsHist.toList(), analysisHist.toList(), decodeHist.toList(), ageHist.toList()),
         )
     }
@@ -109,7 +124,7 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
     }
 
     private fun prune(nowMs: Long) {
-        for (d in arrayOf(decodes, resyncs, previews)) {
+        for (d in arrayOf(decodes, resyncs, linearResyncs, previews)) {
             while (d.isNotEmpty() && nowMs - d.first().atMs > windowMs) d.removeFirst()
         }
         while (analyses.isNotEmpty() && nowMs - analyses.first().atMs > windowMs) analyses.removeFirst()
@@ -120,6 +135,6 @@ class StatsCollector(private val windowMs: Long = 2000, private val historySize:
         while (d.size > historySize) d.removeFirst()
     }
 
-    private inline fun <T> ArrayDeque<T>.avg(sel: (T) -> Float): Float =
+    private inline fun <T> Collection<T>.avg(sel: (T) -> Float): Float =
         if (isEmpty()) 0f else (sumOf { sel(it).toDouble() } / size).toFloat()
 }

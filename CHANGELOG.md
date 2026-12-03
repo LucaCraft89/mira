@@ -4,7 +4,8 @@ All notable changes to Mira. Release notes on GitHub are taken from the section 
 
 ## [Unreleased]
 - Scanner tracking rewritten. The analysis stream is now actually capped at the chosen height (a phone was serving 3264x2448, which made decodes ~110 ms and the image ~300 ms old). Labels no longer run ahead of the image while moving. Each code is tracked on its own when it moves differently from the background, the gyroscope is learned from what the camera sees instead of from assumed axes, and outlines keep moving when the image washes out. New simulator-based tests cover pans, shakes, parallax, moved codes, blur and vision dropouts.
-- Debug report: new lines for the tracking resolution, what moved each frame (vision / gyro / coast), preview vs analysis timing and the gyro fit; the display-latency setting is gone (measured instead).
+- Tracking: the gyroscope is now used on real phones (it was never trusted: hand movement the gyro cannot sense kept its fit below the bar); what it cannot explain is carried over from the camera. Faster frame preparation for 1080p.
+- Debug report: new lines for the tracking resolution, what moved each frame (vision / gyro / coast), preview vs analysis timing, the gyro fit, why vision missed frames, and re-sync split between 2D and 1D codes; the display-latency setting is gone (measured instead).
 
 ## [0.2.0] - 2026-12-02
 - Batch mode: a Single / Batch switch on the scanner. In batch mode every code that stays in view for a moment is added to a list (a single misread frame never is), with a tray showing the count and the last code. The list can be copied, shared or saved as CSV, and can optionally count repeats. Batch codes are also saved to the encrypted history.

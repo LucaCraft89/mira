@@ -38,6 +38,7 @@ import io.github.lucacraft89.mira.core.scanner.debug.MotionHint
 import io.github.lucacraft89.mira.core.scanner.debug.StatsCollector
 import io.github.lucacraft89.mira.core.scanner.debug.TrackingTuning
 import io.github.lucacraft89.mira.core.scanner.decode.AnalysisSizes
+import io.github.lucacraft89.mira.core.scanner.decode.CodeFormats
 import io.github.lucacraft89.mira.core.scanner.decode.DecodePass
 import io.github.lucacraft89.mira.core.scanner.decode.FpsRanges
 import io.github.lucacraft89.mira.core.scanner.decode.LumaDecoder
@@ -55,6 +56,7 @@ import io.github.lucacraft89.mira.core.scanner.track.FramePrep
 import io.github.lucacraft89.mira.core.scanner.track.FrameResult
 import io.github.lucacraft89.mira.core.scanner.track.MotionSource
 import io.github.lucacraft89.mira.core.scanner.track.TrackingEngine
+import io.github.lucacraft89.mira.core.scanner.track.VisionMiss
 import io.github.lucacraft89.mira.core.scanner.tracker.Clock
 import io.github.lucacraft89.mira.core.scanner.tracker.Detection
 import io.github.lucacraft89.mira.core.scanner.tracker.Frame
@@ -381,6 +383,9 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
     private val gyro = GyroSource(context, gyroBuffer)
     private val engine = TrackingEngine(gyroBuffer)
 
+    /** Texts of tracked codes that are 1D barcodes (analysis thread only), to report their re-sync apart. */
+    private val linearCodes = HashSet<String>()
+
     @Volatile private var fpsRangeText = "-"
     @Volatile private var lastRaw: Map<String, List<Point>> = emptyMap()
     @Volatile private var lastAnalysisSize = "-"
@@ -579,11 +584,14 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
                 val small = FramePrep.downsampleUpright(cropBuf, cw, ch, rotation, factor, smallScratch, smallOut)
                 prepMs = (System.nanoTime() - tP) / 1_000_000f
                 lastTrackingSize = "${small.width}x${small.height} (1/$factor)"
+                for (o in outcomes) for ((text, format, _) in o.codes) {
+                    if (CodeFormats.isLinear(format)) linearCodes += text else linearCodes -= text
+                }
                 for (o in outcomes) engine.submitDecode(o.frameTsNs, o.codes.map { DecodedQuad(it.first, it.third) })
                 val useGyro = tuning.inertial && realtimeClock && gyro.available && !useFront
                 result = engine.onFrame(small, factor.toFloat(), tsNs, zoomSnapshot.ratio, useGyro)
                 lastResult = result
-                for (e in result.resyncErrors) stats.onResync(arrivalMs, e * sx)
+                for ((text, e) in result.resyncErrors) stats.onResync(arrivalMs, e * sx, linearCodes.contains(text))
             }
 
             // 3) the UI tracker: decodes (codes appear, dock, events), then motion (outlines move)
@@ -620,7 +628,7 @@ internal class CameraScannerController(private val context: Context) : ScannerCo
 
             stats.onAnalysis(
                 arrivalMs, (System.nanoTime() - t0) / 1_000_000f, prepMs, result?.motionMs ?: 0f, result?.source,
-                result?.inliers ?: 0, result?.confidence ?: 0f, ageMs,
+                result?.inliers ?: 0, result?.confidence ?: 0f, ageMs, result?.points ?: 0, result?.visionMiss ?: VisionMiss.None,
             )
         } catch (_: Throwable) {
             // A bad frame must never kill the analysis loop.

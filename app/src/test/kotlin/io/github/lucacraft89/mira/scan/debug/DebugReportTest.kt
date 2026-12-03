@@ -80,6 +80,18 @@ class DebugReportTest {
         assertTrue(text.contains("60-60"))
     }
 
+    @Test fun visionMissesAndResyncSplitAreReported() {
+        val stats = DebugStats(
+            missFewPointsPercent = 20f, missNoConsensusPercent = 5f, missLowConfidencePercent = 1f, pointsAvg = 31f,
+            resyncErrorPxMedian = 2.5f, resyncCount = 12, linearResyncPxAvg = 40f, linearResyncCount = 3,
+        )
+        val text = DebugReport.build(stats, TrackingTuning(), device)
+        assertTrue(text.contains("few points 20.0 % / no consensus 5.0 % / weak 1.0 %"))
+        assertTrue(text.contains("31.0"))
+        assertTrue(text.contains("2.5 px (n=12)"))
+        assertTrue(text.contains("avg 40.0 px (n=3)"))
+    }
+
     @Test fun previewOffsetIsMarkedUnknownWithoutTheInFrameOutline() {
         assertTrue(DebugReport.build(DebugStats(), TrackingTuning(), device).contains("n/a (no in-frame outline)"))
     }

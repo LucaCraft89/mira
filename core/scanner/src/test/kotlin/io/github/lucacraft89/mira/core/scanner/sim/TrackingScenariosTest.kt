@@ -26,6 +26,15 @@ class TrackingScenariosTest {
         "shake" to Budget(1.0, 1.5, 2.0, 6.5),
         // Motion blur makes vision a little noisier.
         "blur-swing" to Budget(1.5, 3.0, 3.5, 4.0),
+        // The gyro bridges 0.5 s; adding the last vision frame's residual to it costs a little at the tail.
+        "vision-dropout" to Budget(1.0, 1.75, 2.0, 1.5),
+        // Rolling shutter shears moving images, which a similarity cannot describe: a known limit, budgeted so it
+        // cannot silently get worse.
+        "handheld-paper" to Budget(2.5, 4.5, 6.0, 3.5),
+        "rolling-shutter-pan" to Budget(4.5, 8.0, 10.0, 5.5),
+        // Multi-frame vision gaps under hand translation the gyro cannot see, at violent accelerations: the floor is
+        // physics, the budget guards the trend (see the gyro-vs-coast test below).
+        "handheld-misses" to Budget(16.0, 45.0, 60.0, 20.0),
     )
 
     private fun check(name: String, r: SimResult, b: Budget) {
@@ -54,6 +63,21 @@ class TrackingScenariosTest {
         assertTrue("gyro max ${withGyro.maxErr}", withGyro.maxErr < 3.0)
         assertTrue("without gyro the outline is lost by far: ${without.maxErr}", without.maxErr > 50.0)
         assertEquals(20, pipeline!!.engine.gyroModel.lagMs)
+    }
+
+    @Test
+    fun aGyroThatSeesOnlyPartOfTheMotionIsStillTrustedAndBeatsCoasting() {
+        // Field reports: R² 0.6-0.7 on moving phones, never trusted at the old 0.75 threshold.
+        val s = Scenarios.ALL.first { it.name == "handheld-misses" }
+        var pipeline: EnginePipeline? = null
+        val withGyro = SimRunner.run(s) { EnginePipeline(it).also { p -> pipeline = p } }
+        val without = SimRunner.run(s) { EnginePipeline(it, useGyro = false) }
+        println(withGyro)
+        println(without)
+        assertTrue(pipeline!!.engine.gyroModel.trusted)
+        assertTrue(pipeline!!.results.count { it.source == MotionSource.Gyro } > pipeline!!.results.count { it.source == MotionSource.Coast })
+        assertTrue("gyro ${withGyro.meanErr} vs coast ${without.meanErr}", withGyro.meanErr < without.meanErr)
+        assertTrue("gyro max ${withGyro.maxErr} vs coast ${without.maxErr}", withGyro.maxErr < without.maxErr)
     }
 
     @Test

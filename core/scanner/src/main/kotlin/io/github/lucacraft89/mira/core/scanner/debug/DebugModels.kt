@@ -106,6 +106,12 @@ data class DebugStats(
     val coastPercent: Float = 0f,
     val inliersAvg: Float = 0f,
     val confidenceAvg: Float = 0f,
+    /** Points vision tracked per frame (of ~48 grid cells). */
+    val pointsAvg: Float = 0f,
+    /** Why vision was not used, as a share of all tracked frames, 0..100 (see `VisionMiss`). */
+    val missFewPointsPercent: Float = 0f,
+    val missNoConsensusPercent: Float = 0f,
+    val missLowConfidencePercent: Float = 0f,
     /** Codes currently tracked by their own motion (parallax / moved by hand). */
     val independentCodes: Int = 0,
     val decodeMsAvg: Float = 0f,
@@ -142,9 +148,14 @@ data class DebugStats(
     /** Out-of-sample R² of the gyro model's prediction of image motion, per axis (1 = perfect). */
     val gyroR2X: Float = 0f,
     val gyroR2Y: Float = 0f,
-    /** Re-sync error: drift between tracking and each fresh decode of the same frame, view px (avg / max). */
+    /** Re-sync error of 2D codes: drift between tracking and each fresh decode of the same frame, view px. */
     val resyncErrorPxAvg: Float = 0f,
+    val resyncErrorPxMedian: Float = 0f,
     val resyncErrorPxMax: Float = 0f,
+    val resyncCount: Int = 0,
+    /** Same for 1D barcodes, whose decoded position wanders along the bars (kept apart so it cannot hide drift). */
+    val linearResyncPxAvg: Float = 0f,
+    val linearResyncCount: Int = 0,
     /** Frame rate range actually requested ("30-30", "60-60", "default"). */
     val fpsRange: String = "-",
     val history: StatsHistory = StatsHistory(),

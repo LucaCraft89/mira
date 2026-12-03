@@ -35,8 +35,11 @@ camera (analysis stream capped to the "max analysis height", 16:9 preferred; pre
   without a prior when a seeded attempt fails.
 * **Gyro model** (`inertial/GyroMotionModel`): no hand-derived axis mapping or focal length. It learns a 3x3 matrix
   from integrated angular velocity to image motion `(dx/(W·zoom), dy/(W·zoom), dθ)` by forgetting least squares,
-  one fit per candidate lag (-40..80 ms, 10 ms steps); the lag with the lowest out-of-sample error wins (switching
-  needs a 20% improvement). Trusted at R² ≥ 0.75 on ≥ 15 samples, dropped below 0.5. Reset on display rotation.
+  one fit per candidate lag (-40..80 ms, 10 ms steps); the lag with the lowest long-memory (~200 frames)
+  out-of-sample error wins. Trusted at a mean R² ≥ 0.45 (no axis below 0.2) on ≥ 15 samples, dropped below 0.3:
+  close-range hand-held scanning includes hand *translation* a gyro cannot sense, and field phones measured
+  R² 0.6-0.7 while moving. The engine adds the part of the last vision frame's motion the gyro did not explain (decaying
+  like a coasting velocity), so a partial gyro never does worse than coasting. Reset on display rotation.
   Signs, axis swaps and a mirrored camera are learned rather than assumed; the front camera still runs without it.
 * **Compose layer** (`ArOverlay`, `debug/Prediction`): labels and the fallback outline extrapolate to the *preview
   frame on screen* (`now - validAt - displayAge + lead`, clamped to 0..150 ms), not to "now". The old code predicted
@@ -71,15 +74,22 @@ fps. *Copy report* puts everything on the clipboard.
 | frame age | ~100 ms, "known" | the camera pipeline delay; 60 fps halves it where offered |
 | decode ms, decode latency | < 40, < 150 | slow decodes = large analysis frames or a slow phone |
 | moved by | vision high | gyro share = vision failing (blur, flat scene); coast = neither worked |
+| vision misses | all low | *few points*: flat / blurred / washed out / too fast; *no consensus*: points disagree (moving or non-rigid scene, flicker, moiré on a screen); *weak*: too little support |
+| points tracked | > 25 | of ~48 grid cells; low = a low-texture scene |
 | own-motion codes | 0 unless a code really moves | stuck above 0 on a static scene = refinement noise |
 | preview vs analysis | about 0 to -40 ms | how far the shown frame trails the newest analysed one |
 | gyro | `active` after a few moves | `learning`: not yet trusted (needs motion); `off (front camera)` is expected |
 | gyro fit R² | ≥ 0.75 | low = the gyro does not explain image motion (e.g. moving scene) |
 | gyro lag | 0–40 ms | learned camera-vs-gyro timestamp offset |
-| re-sync error | avg < 5 px | tracking drift found by each fresh decode |
+| re-sync error / median | median < 5 px | tracking drift found by each fresh decode of a 2D code; a large avg with a small median = a few big jumps |
+| re-sync 1D codes | (informative) | 1D barcodes report the scan line that read them, which wanders along the bars: kept apart |
 
 ## Known limits / open items
 
-* Not yet validated on a device after the rewrite; every number above comes from the simulator.
+* Rolling shutter shears moving images; the global model is a similarity, so the simulated rolling-shutter pan errs
+  ~3 px mean (vs 0.7 px global shutter). An affine global model would remove most of it.
+* First field reports (0.2.0-dev.ac9cfa6, two phones): decode 20-35 ms, frame age 91-107 ms (was 112 / 317), but
+  vision missed 25-35% of frames and the gyro was never trusted (R² 0.57-0.72); the miss reasons and the 1D/2D
+  re-sync split were added to find out why.
 * The gyro model restarts every launch (not persisted).
 * Codes that leave the tracking image keep the last motion only through coasting.
