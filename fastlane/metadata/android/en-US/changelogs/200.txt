@@ -1,0 +1,1 @@
+New: batch mode (collect many codes, then copy, share or export a CSV), more QR types to create (location, event, SEPA payment, crypto), CSV export of the history. Fixes: a camera-overlay crash, and frame drops in dim light on some phones.

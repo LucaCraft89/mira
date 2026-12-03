@@ -1,0 +1,1 @@
+Novità: modalità multipla (raccogli molti codici, poi copiali, condividili o esportali in CSV), nuovi tipi di QR da creare (posizione, evento, pagamento SEPA, cripto), esportazione CSV della cronologia. Correzioni: un arresto anomalo dell'overlay della fotocamera e i cali di frame in poca luce su alcuni telefoni.

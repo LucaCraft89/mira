@@ -4,6 +4,7 @@ Mira legge codici QR e codici a barre in modo rapido e affidabile, mostra cosa c
 • Overlay dal vivo che resta attaccato al codice mentre ti muovi, anche con più codici nell'inquadratura; punta con il mirino o tocca quello che vuoi
 • Decodifica efficace di codici piccoli, inclinati, invertiti, sfocati o danneggiati; zoom automatico per quelli minuscoli
 • Legge QR, Micro QR, Data Matrix, Aztec, PDF417, EAN/UPC, Code 39/93/128, ITF, Codabar e altri
+• Modalità multipla: raccogli molti codici in una volta, poi copiali, condividili o salvali come elenco CSV
 • Scansiona da una foto: scegli un'immagine e tocca un codice qualsiasi
 • Flash, cambio fotocamera, zoom con pizzico, tocca per mettere a fuoco
 
@@ -14,10 +15,10 @@ Mira legge codici QR e codici a barre in modo rapido e affidabile, mostra cosa c
 
 <b>Cronologia privata</b>
 • Salvata solo sul dispositivo, cifrata, protetta da impronta, volto o blocco schermo
-• Cerca, fissa, rinomina e aggiungi note; esporta e importa con una password
+• Cerca, fissa, rinomina e aggiungi note; esporta e importa con una password, oppure salva un CSV per i fogli di calcolo
 
 <b>Crea</b>
-• Crea codici QR per link, testo, Wi-Fi, contatti, email, SMS e numeri di telefono
+• Crea codici QR per link, testo, Wi-Fi, contatti, email, SMS, numeri di telefono, posizioni, eventi del calendario, pagamenti SEPA e indirizzi cripto
 • Editor di stile completo (colori, sfumature, forme di punti e occhi, logo) con verifica che il risultato sia ancora leggibile
 • Esporta in PNG o SVG; condividi un testo con Mira per mostrarlo subito come QR a schermo intero
 

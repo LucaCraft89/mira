@@ -4,6 +4,7 @@ Mira reads QR codes and barcodes quickly and reliably, shows what they contain, 
 • Live overlay that sticks to the code as you move, even with several codes in view; aim with the crosshair or tap one
 • Strong decoding of small, tilted, inverted, blurry or damaged codes; automatic zoom for tiny ones
 • Reads QR, Micro QR, Data Matrix, Aztec, PDF417, EAN/UPC, Code 39/93/128, ITF, Codabar and more
+• Batch mode: collect many codes in one go, then copy, share or save them as a CSV list
 • Scan from a photo: pick an image and tap any code in it
 • Flash, camera switch, pinch to zoom, tap to focus
 
@@ -14,10 +15,10 @@ Mira reads QR codes and barcodes quickly and reliably, shows what they contain, 
 
 <b>History, kept private</b>
 • Saved on your device only, encrypted, behind your fingerprint, face or screen lock
-• Search, pin, rename and add notes; export and import with a password
+• Search, pin, rename and add notes; export and import with a password, or save a CSV for spreadsheets
 
 <b>Create</b>
-• Make QR codes for links, text, Wi-Fi, contacts, email, SMS and phone numbers
+• Make QR codes for links, text, Wi-Fi, contacts, email, SMS, phone numbers, locations, calendar events, SEPA payments and crypto addresses
 • Full style editor (colours, gradients, dot and eye shapes, logo) with a check that the result still scans
 • Export PNG or SVG; share any text to Mira to show it as a full-screen QR code instantly
 

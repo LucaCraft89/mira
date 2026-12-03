@@ -54,7 +54,7 @@ class HistoryStoreInstrumentedTest {
         assertEquals(null, store.beginUnlock())
     }
 
-    @Test fun recordDedupsAndBumps() = runBlocking {
+    @Test fun recordDedupsAndBumps() = runBlocking<Unit> {
         store.record(item("https://a.example", at = 100))
         store.record(item("https://a.example", at = 300))
         val e = all().single()
@@ -63,7 +63,7 @@ class HistoryStoreInstrumentedTest {
         assertEquals(2, e.timesSeen)
     }
 
-    @Test fun pinnedFirstThenNewest() = runBlocking {
+    @Test fun pinnedFirstThenNewest() = runBlocking<Unit> {
         store.record(item("old", at = 1))
         store.record(item("mid", at = 2))
         store.record(item("new", at = 3))
@@ -72,7 +72,7 @@ class HistoryStoreInstrumentedTest {
         assertEquals(listOf("old", "new", "mid"), all().map { it.text })
     }
 
-    @Test fun neverStoresFidoOrOtpauthAndRespectsPause() = runBlocking {
+    @Test fun neverStoresFidoOrOtpauthAndRespectsPause() = runBlocking<Unit> {
         store.record(item("FIDO:/123"))
         store.record(item("otpauth://totp/x?secret=A"))
         store.record(item("otpauth-migration://offline?data=A"))
@@ -85,7 +85,7 @@ class HistoryStoreInstrumentedTest {
         assertEquals(1, all().size)
     }
 
-    @Test fun searchFindsTitleNotesAndSsidButNeverWifiPassword() = runBlocking {
+    @Test fun searchFindsTitleNotesAndSsidButNeverWifiPassword() = runBlocking<Unit> {
         store.record(item("WIFI:T:WPA;S:HomeNet;P:hunter2;;", type = "WIFI"))
         store.record(item("https://example.com/path"))
         val wifi = all().first { it.type == "WIFI" }
@@ -101,7 +101,7 @@ class HistoryStoreInstrumentedTest {
         store.entries("\"*(OR NOT").first()
     }
 
-    @Test fun deleteAndClearAll() = runBlocking {
+    @Test fun deleteAndClearAll() = runBlocking<Unit> {
         store.record(item("a")); store.record(item("b"))
         store.delete(all().first { it.text == "a" }.id)
         assertEquals(listOf("b"), all().map { it.text })
@@ -110,7 +110,7 @@ class HistoryStoreInstrumentedTest {
         assertTrue(store.entries("b").first().isEmpty())
     }
 
-    @Test fun dbFileIsNotPlainSqlite() = runBlocking {
+    @Test fun dbFileIsNotPlainSqlite() = runBlocking<Unit> {
         store.record(item("https://very-recognisable.example"))
         all()
         val f = ctx.getDatabasePath("mira-history.db")
@@ -120,7 +120,7 @@ class HistoryStoreInstrumentedTest {
         assertFalse(f.readBytes().toString(Charsets.ISO_8859_1).contains("very-recognisable"))
     }
 
-    @Test fun encryptedExportImportRoundTripAndWrongPassword() = runBlocking {
+    @Test fun encryptedExportImportRoundTripAndWrongPassword() = runBlocking<Unit> {
         store.record(item("https://a.example", at = 5))
         store.record(item("WIFI:S:N;P:pw123;;", type = "WIFI", at = 6))
         store.setPinned(all().first { it.text.startsWith("https") }.id, true)
@@ -139,7 +139,7 @@ class HistoryStoreInstrumentedTest {
         assertTrue(store.entries("hunter").first().isEmpty())
     }
 
-    @Test fun plainExportImports() = runBlocking {
+    @Test fun plainExportImports() = runBlocking<Unit> {
         store.record(item("https://p.example"))
         val out = ByteArrayOutputStream()
         store.exportPlain(out)
@@ -147,7 +147,7 @@ class HistoryStoreInstrumentedTest {
         assertEquals(ImportResult.Success(1, 0), store.import(ByteArrayInputStream(out.toByteArray()), null))
     }
 
-    @Test fun lockEnabledAndPauseSurviveRestart() = runBlocking {
+    @Test fun lockEnabledAndPauseSurviveRestart() = runBlocking<Unit> {
         store.setRecordingPaused(true)
         val again = createHistoryStore(ctx)
         assertTrue(again.recordingPaused.value)
