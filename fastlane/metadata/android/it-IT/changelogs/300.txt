@@ -1,0 +1,1 @@
+Scansione molto più rapida e stabile: la fotocamera non invia più fotogrammi sovradimensionati all'analisi (decodifica circa 3 volte più veloce, immagine più recente di circa 200 ms), i contorni seguono i codici che si muovono da soli e il giroscopio li mantiene sul bersaglio quando l'immagine è mossa. Correzione: anteprima nera dopo la rotazione dello schermo.

@@ -1,0 +1,1 @@
+Much faster, steadier scanning: the camera no longer sends oversized frames for analysis (decodes ~3x faster, the image ~200 ms fresher), outlines follow codes that move on their own, and the gyroscope keeps them on target when the image blurs. Fix: a black preview after rotating the screen.
