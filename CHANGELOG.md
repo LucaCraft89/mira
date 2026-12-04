@@ -2,6 +2,9 @@
 
 All notable changes to Mira. Release notes on GitHub are taken from the section matching the tag.
 
+## [0.3.1] - 2026-12-04
+- History: "Show as QR" showed an empty bottom bar. It now has Save PNG, Share (with the full export options) and Edit style, like text shared into Mira. Save PNG takes the place of Save because the code is already in history.
+
 ## [0.3.0] - 2026-12-03
 - Fix a black camera preview after the first screen rotation.
 - Scanner tracking rewritten. The analysis stream is now actually capped at the chosen height (a phone was serving 3264x2448, which made decodes ~110 ms and the image ~300 ms old). Labels no longer run ahead of the image while moving. Each code is tracked on its own when it moves differently from the background, the gyroscope is learned from what the camera sees instead of from assumed axes, and outlines keep moving when the image washes out. New simulator-based tests cover pans, shakes, parallax, moved codes, blur and vision dropouts.

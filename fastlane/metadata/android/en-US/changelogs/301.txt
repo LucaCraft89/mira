@@ -1,0 +1,1 @@
+History: "Show as QR" now lets you edit the style, save the code as a PNG and share it (the bottom bar was empty).

@@ -1,0 +1,1 @@
+Cronologia: "Mostra come QR" ora permette di modificare lo stile, salvare il codice come PNG e condividerlo (la barra in basso era vuota).
