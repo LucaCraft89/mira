@@ -22,10 +22,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
-import io.github.lucacraft89.mira.core.qrgen.QrStyle
 import io.github.lucacraft89.mira.create.CreateScreen
 import io.github.lucacraft89.mira.create.FileProviderShareUriProvider
-import io.github.lucacraft89.mira.create.FullscreenQrScreen
 import io.github.lucacraft89.mira.create.ShareInQrScreen
 import io.github.lucacraft89.mira.history.HistoryScreen
 import io.github.lucacraft89.mira.integration.LaunchRequest
@@ -48,7 +46,7 @@ sealed interface Route {
     /** Fullscreen QR for text shared into Mira. */
     data class ShareText(val text: String) : Route
 
-    /** Fullscreen QR for an existing history entry. */
+    /** Fullscreen QR (with Save / Share / Edit style) for an existing history entry. */
     data class ShowQr(val text: String) : Route
 }
 
@@ -152,7 +150,8 @@ fun MiraApp(launchRequest: LaunchRequest? = null, onLaunchHandled: () -> Unit = 
                         ShareInQrScreen(text = it.text, onClose = pop, sink = container.recorder, shareUris = shareUris)
                     }
                     entry<Route.ShowQr> {
-                        FullscreenQrScreen(text = it.text, style = QrStyle(), onClose = pop)
+                        // Same screen as shared-in text, so the Save / Share / Edit style dock is shown.
+                        ShareInQrScreen(text = it.text, onClose = pop, sink = container.recorder, shareUris = shareUris)
                     }
                 },
             )
