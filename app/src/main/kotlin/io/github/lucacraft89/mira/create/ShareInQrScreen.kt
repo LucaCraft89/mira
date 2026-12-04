@@ -37,6 +37,8 @@ import io.github.lucacraft89.mira.core.qrgen.QrStyle
  * @param onClose leave the screen (back / close).
  * @param sink history hook, called by "Save".
  * @param initialStyle optional look to start from (e.g. a saved default).
+ * @param saveAsPng when true the first button exports a PNG (at the export sheet's resolution)
+ *   instead of recording to history: used when the code already comes from history.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,6 +51,7 @@ fun ShareInQrScreen(
     shareUris: ShareUriProvider = ShareUriProvider.None,
     decoder: QrDecoder? = null,
     initialStyle: QrStyle? = null,
+    saveAsPng: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val controller = rememberCreateController(CreateDraft.forSharedText(text, initialStyle), presetStore, decoder)
@@ -72,13 +75,19 @@ fun ShareInQrScreen(
             logo = controller.logo,
             onClose = onClose,
         ) {
-            FilledTonalButton(onClick = {
-                ready?.let {
-                    sink.record(it.text, it.type)
-                    onSaved(it.text, it.type)
-                    controller.post(UiMessage(CreateMessage.SAVED_TO_HISTORY))
+            if (saveAsPng) {
+                FilledTonalButton(onClick = { actions.savePng() }, enabled = ready != null && !actions.busy) {
+                    Text(stringResource(R.string.create_export_png))
                 }
-            }, enabled = ready != null) { Text(stringResource(R.string.create_save)) }
+            } else {
+                FilledTonalButton(onClick = {
+                    ready?.let {
+                        sink.record(it.text, it.type)
+                        onSaved(it.text, it.type)
+                        controller.post(UiMessage(CreateMessage.SAVED_TO_HISTORY))
+                    }
+                }, enabled = ready != null) { Text(stringResource(R.string.create_save)) }
+            }
             FilledTonalButton(onClick = { sharing = true }, enabled = ready != null) {
                 Text(stringResource(R.string.create_share))
             }

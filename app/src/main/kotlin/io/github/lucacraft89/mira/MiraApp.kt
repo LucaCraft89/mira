@@ -46,7 +46,7 @@ sealed interface Route {
     /** Fullscreen QR for text shared into Mira. */
     data class ShareText(val text: String) : Route
 
-    /** Fullscreen QR (with Save / Share / Edit style) for an existing history entry. */
+    /** Fullscreen QR (with Save PNG / Share / Edit style) for an existing history entry. */
     data class ShowQr(val text: String) : Route
 }
 
@@ -150,8 +150,9 @@ fun MiraApp(launchRequest: LaunchRequest? = null, onLaunchHandled: () -> Unit = 
                         ShareInQrScreen(text = it.text, onClose = pop, sink = container.recorder, shareUris = shareUris)
                     }
                     entry<Route.ShowQr> {
-                        // Same screen as shared-in text, so the Save / Share / Edit style dock is shown.
-                        ShareInQrScreen(text = it.text, onClose = pop, sink = container.recorder, shareUris = shareUris)
+                        // Same screen as shared-in text; the entry is already in history, so the
+                        // first button exports a PNG instead of saving to history.
+                        ShareInQrScreen(text = it.text, onClose = pop, shareUris = shareUris, saveAsPng = true)
                     }
                 },
             )
