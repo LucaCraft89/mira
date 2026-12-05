@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?><fdroid><repo icon="icon.png" name="Mira" pubkey="308204d9308202c1a00302010202085e79f8914938a1c6300d06092a864886f70d01010c0500301a311830160603550403130f4d697261207265706f7369746f72793020170d3236313230353135343933335a180f32313236313131313135343933335a301a311830160603550403130f4d697261207265706f7369746f727930820222300d06092a864886f70d01010105000382020f003082020a0282020100b25b2c9917836dce87cdbdc14cce0e3a6290ccc15bb2fd915f4270cd2a4f1ab32dafe8eeca4f8dc5683adb471f4816358587a0abbe89856e90a052d8a68504840ea781fae1f10ea0e377c8dad85f47474b3076199e4eb2d9d26f4e022c71b98fc0a91c375dc03778b70115e7f43084ff0c2fbb94e157beb7499cf7385d3b160577b2329ccf249f17f797b1c5f213fc3c78d6ccd46d798b7bc89d80d42c7d1fd48cc87967bdac8763997750af72a1a768cb6e96af9cfc361d047ac3d5a8af63345cb78e938e985d1dd9cdbcda0e427fad25fe5704890301dc6e063ae5a5dbce2b064bd89eafceee2d20126df93a13184e046b9a1140ac4c7ab08d007048fb0b4dd9cf39b9360c22b967f310e58cee3fa493d4eb6df385de7bdca3fa22696983e0258d99d7908ebd794af18cd7b005c1b626e120886e23254a2f67a7dceff3bb63dce549b5d63f830d3f5715fc5fa9503e250e2bb0afe56904eaeb7ea696075b89196a2e7656b0486eadb4aa9216f155fa3a3200795bd69a5996e1801da306d036dda1373aebce143c66a28bae39891609b5a9defa5000de83e5f11da06da4003e91a77c4278eeb5fdc0fbcbbd417a4d728ed68a63131694ed07555c634e12fd9247d231df56d9465176bbafc918f7c2eb3069943a4e034239e17f657b8c2b2c19dcdef05adde16b4e00ff2d1f3b0ce7a4a92ee33fb24be42cbfbda61a1dd83d550203010001a321301f301d0603551d0e041604147dbc57a6bc3c89c52911b5f792986dfcc20e4375300d06092a864886f70d01010c050003820201006ce7d23e915d10a568bddd1f03946c55aeba3eb74fabfa1de0ff7ab97c60c007d773cdc5711a1ca35461d0dcbb29ea2b6c779389ca4045ed4677c77a1e08a0a6318a5492d25c7385c78b69a6cb0e9209f4d17fe52252c43a6017f0bdaff3eec414909ad6028431e4bde91c1d4e00e57451273b66eb77baacb2b3dadc783b2232a61d0ff257f80b48de36addd0e384218b554dd2f3132b72658f24c90f3b65578748dbe17d38e875076ca586717c02b8f13c4c2e5337d79943eb840d82360fd9f62ffa061fe5db67687ed96daf82d490f87f3e0ef3b56c44f00f375c0125d6171f381435fb2ac779e1618ad383fbf4f159a96707be0984cf612f79a8cd7c1452c6509bf78615d99e7739f1b3594431de91693292eb3d8abff4f9434ee6eedf844bc985ccd4626235eeb14f86efd6101aa3ab66b077457a6570d7190f35a0cc8043d36ceb675da281caeac0fe9bbf7ed8c1d433886061ba6c9265589b0d463689610386048e67d30fff89cce8eebea7b75e535b4f1218b182f75384e5cb29479762fe53f19bb012692e0b6a8a387781610517d13c902b86c0e8dbabe4bdf58feebe7dce00e7862209007ef3b15a8c3fa1e55a4d1ca1cb9b3903e14a79f888e14828f36369fc1e43c96b93c2fdcee80d83726f1a853096c97123602891bd77e037903bcaed57ae1846917e771a09c780ef9ce30b1458cbf3eff01fe654aef913683" timestamp="1796485827" url="https://lucacraft89.github.io/mira/fdroid/repo" version="20002"><description>The official repository of Mira, a private QR and barcode scanner. Signed releases built from https://github.com/LucaCraft89/mira.</description></repo><application id="io.github.lucacraft89.mira"><id>io.github.lucacraft89.mira</id><added>2026-12-05</added><lastupdated>2026-12-05</lastupdated><name>Mira - QR</name><summary>Fast, private QR &amp; barcode scanner with a live AR overlay. No ads, no internet.</summary><desc>Mira reads QR codes and barcodes quickly and reliably, shows what they contain, and lets you act on it, without ads, trackers or an internet connection.
+
+&lt;b&gt;Scan&lt;/b&gt;
+• Live overlay that sticks to the code as you move, even with several codes in view; aim with the crosshair or tap one
+• Strong decoding of small, tilted, inverted, blurry or damaged codes; automatic zoom for tiny ones
+• Reads QR, Micro QR, Data Matrix, Aztec, PDF417, EAN/UPC, Code 39/93/128, ITF, Codabar and more
+• Batch mode: collect many codes in one go, then copy, share or save them as a CSV list
+• Scan from a photo: pick an image and tap any code in it
+• Flash, camera switch, pinch to zoom, tap to focus
+
+&lt;b&gt;Act&lt;/b&gt;
+• Links open in the app that handles them (or a Custom Tab); suspicious links are flagged, never silently followed
+• Connect to Wi-Fi, add a contact or calendar event, call, text, email, open a map, copy or share
+• One-time-password and passkey codes are handed to your authenticator and never stored
+
+&lt;b&gt;History, kept private&lt;/b&gt;
+• Saved on your device only, encrypted, behind your fingerprint, face or screen lock
+• Search, pin, rename and add notes; export and import with a password, or save a CSV for spreadsheets
+
+&lt;b&gt;Create&lt;/b&gt;
+• Make QR codes for links, text, Wi-Fi, contacts, email, SMS, phone numbers, locations, calendar events, SEPA payments and crypto addresses
+• Full style editor (colours, gradients, dot and eye shapes, logo) with a check that the result still scans
+• Export PNG or SVG; share any text to Mira to show it as a full-screen QR code instantly
+
+&lt;b&gt;Private by design&lt;/b&gt;
+• No internet permission at all: nothing can leave your phone
+• No Google Play Services, no analytics, no ads
+• Free and open source (GPL-3.0-or-later)
+</desc><license>GPL-3.0-or-later</license><categories>Multimedia,Security</categories><category>Multimedia</category><web>https://github.com/LucaCraft89/mira</web><source>https://github.com/LucaCraft89/mira</source><tracker>https://github.com/LucaCraft89/mira/issues</tracker><changelog>https://github.com/LucaCraft89/mira/blob/HEAD/CHANGELOG.md</changelog><author>LucaCraft89</author><marketversion></marketversion><marketvercode>301</marketvercode><package><version>0.3.1</version><versioncode>301</versioncode><apkname>mira-0.3.1.apk</apkname><hash type="sha256">96eadf7ac57c0ae400675588840fd9c114856fa4920969c19403a3f041e255ec</hash><size>19941107</size><sdkver>30</sdkver><targetSdkVersion>37</targetSdkVersion><added>2026-12-05</added><sig>5fa71c9b94dfd57b47900ba83ae8ba2c</sig><permissions>CAMERA,USE_BIOMETRIC,USE_FINGERPRINT,VIBRATE,io.github.lucacraft89.mira.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</permissions><nativecode>arm64-v8a,armeabi-v7a,x86,x86_64</nativecode></package></application></fdroid>
