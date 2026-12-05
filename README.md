@@ -54,8 +54,33 @@
 |---|---|
 | **GitHub Releases** | Download the signed APK from [Releases](../../releases/latest) |
 | **Obtainium** | [Add Mira to Obtainium](obtainium://add/https://github.com/LucaCraft89/mira) (updates straight from the releases) |
+| **F-Droid repository** | Add `https://lucacraft89.github.io/mira/fdroid/repo` to F-Droid, Droid-ify or Neo Store ([how](#f-droid-repository)) |
+| **Zapstore** | [Mira on Zapstore](https://zapstore.dev/apps/io.github.lucacraft89.mira) (signed with the same key; see [docs/ZAPSTORE.md](docs/ZAPSTORE.md)) |
 
 Requires Android 11 (API 30) or newer. Every build, test builds included, is signed with the same key, so any build updates over any other.
+
+### F-Droid repository
+
+Mira is not on F-Droid.org or IzzyOnDroid, but it has its **own F-Droid repository**, updated automatically after every
+release. The APK in it is the same file as the GitHub release, signed with the same key, so you can switch between
+GitHub, Obtainium and this repository without uninstalling.
+
+1. Open **F-Droid** → **Settings** → **Repositories** → **+** (Droid-ify and Neo Store: **Repositories** → **+**).
+2. Enter the address (or scan the QR code on <https://lucacraft89.github.io/mira/>):
+   ```
+   https://lucacraft89.github.io/mira/fdroid/repo
+   ```
+3. If asked for the **fingerprint**, enter the one shown on <https://lucacraft89.github.io/mira/> and compare it with the
+   value below, then add the repository. Never accept a repository whose fingerprint does not match.
+4. Pull to refresh, search for **Mira** and install. Updates arrive like any other app.
+
+Repository fingerprint (SHA-256), not the app's signing certificate:
+
+```
+(published here when the repository goes live, see docs/FDROID_REPO.md)
+```
+
+The app itself is verified by Android against the signing certificate listed below, whatever store delivered it.
 
 <details>
 <summary><b>Verify your download</b></summary>

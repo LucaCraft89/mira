@@ -1,0 +1,133 @@
+name: F-Droid repository
+
+# Publishes Mira's own F-Droid repository (https://lucacraft89.github.io/mira/fdroid/repo) on GitHub Pages after every
+# release. It takes the signed APK from the GitHub release, checks it is signed with the project key, and rebuilds the
+# repo index, signed with the separate REPOSITORY key (see docs/FDROID_REPO.md; create it with tools/setup-fdroid-repo.sh).
+# Pages must be set to "Deploy from a branch: gh-pages / (root)" once.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish, e.g. v0.3.1 (empty = the latest release)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fdroid-repo
+  cancel-in-progress: false
+
+env:
+  # SHA-256 of the app's release certificate. The workflow refuses to publish an APK signed with anything else.
+  APP_CERT_SHA256: 19f06438cf03dc613942b4f40e206337446a31b4858fea19e965620eb364573e
+  FDROIDSERVER_VERSION: 2.4.6
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the repository key is configured
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+        run: |
+          for v in FDROID_KEYSTORE_BASE64 FDROID_KEYSTORE_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "::error::Missing repository secret $v (run tools/setup-fdroid-repo.sh, see docs/FDROID_REPO.md)"; exit 1; fi
+          done
+
+      - name: Pick the release
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="$INPUT_TAG"
+          [ -n "$tag" ] || tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)"
+          if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::notice::'$tag' is not a stable release tag (vX.Y.Z); nothing to publish."; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Download and check the release APK
+        if: steps.rel.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.rel.outputs.version }}
+          TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          mkdir -p dl && cd dl
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "mira-$VERSION.apk" --pattern SHA256SUMS.txt
+          sha256sum -c --ignore-missing SHA256SUMS.txt
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          got="$("$apksigner" verify --print-certs "mira-$VERSION.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+          if [ "$got" != "$APP_CERT_SHA256" ]; then
+            echo "::error::mira-$VERSION.apk is signed with $got, not the project key. Refusing to publish."; exit 1
+          fi
+          echo "APK signature matches the project key."
+
+      - name: Get the current repository (to keep older versions)
+        if: steps.rel.outputs.skip != '1'
+        run: |
+          if git fetch --depth=1 origin gh-pages 2>/dev/null; then
+            git worktree add prev FETCH_HEAD
+          else
+            mkdir prev
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.rel.outputs.skip != '1'
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install fdroidserver
+        if: steps.rel.outputs.skip != '1'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fdv"
+          "$RUNNER_TEMP/fdv/bin/pip" install -q -U pip setuptools wheel
+          "$RUNNER_TEMP/fdv/bin/pip" install -q "fdroidserver==$FDROIDSERVER_VERSION"
+          echo "$RUNNER_TEMP/fdv/bin" >> "$GITHUB_PATH"
+
+      - name: Build the repository
+        if: steps.rel.outputs.skip != '1'
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASS: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          VERSION: ${{ steps.rel.outputs.version }}
+        run: |
+          umask 077
+          echo "$FDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/fdroid-repo.jks"
+          export FDROID_KEYSTORE="$RUNNER_TEMP/fdroid-repo.jks"
+          [ -n "$FDROID_KEY_ALIAS" ] || unset FDROID_KEY_ALIAS
+          tools/build-fdroid-repo.sh --site site --prev prev --apk "dl/mira-$VERSION.apk" --keep 3
+          rm -f "$FDROID_KEYSTORE"
+
+      - name: Publish to the gh-pages branch
+        if: steps.rel.outputs.skip != '1'
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd site
+          # One orphan commit each time: the branch never accumulates old APK blobs.
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "F-Droid repository for $TAG"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          fp="$(sed -n 's/.*Repository fingerprint (SHA-256):<br><code>\(.*\)<\/code>.*/\1/p' index.html)"
+          {
+            echo "### F-Droid repository updated for $TAG"
+            echo "Address: https://lucacraft89.github.io/mira/fdroid/repo"
+            echo "Repository fingerprint (SHA-256): \`$fp\`"
+          } >> "$GITHUB_STEP_SUMMARY"

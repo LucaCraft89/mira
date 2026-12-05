@@ -1,5 +1,8 @@
 # Publishing Mira on F-Droid
 
+> **Status:** not submitted. The F-Droid.org inclusion policy asks for at least 3 months of public development (see
+> "Timing" below), so for now Mira has its own repository: [FDROID_REPO.md](FDROID_REPO.md).
+
 F-Droid builds the app from source on its own servers, so submitting means sending a small metadata file to their
 `fdroiddata` repository. Everything F-Droid needs from *this* repository is already here: a GPL-3.0 licence, no
 INTERNET permission, no Play Services or tracking, a Gradle wrapper, `v*` git tags and Fastlane metadata
