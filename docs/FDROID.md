@@ -26,6 +26,21 @@ The recipe is in [`fdroid/io.github.lucacraft89.mira.yml`](../fdroid/io.github.l
 Only the last row is open; it needs Docker or a Debian machine with `fdroidserver`. Run the steps below before opening
 the merge request, or let the merge request's CI do it.
 
+## Timing: F-Droid's 3-month rule (read this first)
+
+The [inclusion policy](https://f-droid.org/docs/Inclusion_Policy/) (Quality Control) says an app "should have been
+actively developed for at least 3 months in public", unless it has proven users, the author already maintains other
+F-Droid apps, or it is an event app. Mira's first release is 2026-12-01, so the earliest date it clearly passes is
+about **2027-03-01**. Submitting earlier risks a closed merge request that reviewers then remember. Use the time to
+collect real users (GitHub releases, Obtainium), keep releasing in public, and reply to issues; "proven users" is the
+other way in.
+
+The merge request template (`.gitlab/merge_request_templates/Default.md` in fdroiddata) also asks for: the title
+`New app: Mira`, a public fork with an unprotected branch, `AuthorName`, the full commit hash (done), reproducible
+builds (done), an explanation if auto-update is off (versionCode is computed in Gradle, see "After it is merged"),
+and, if the APK is large, ABI splits. The APK is about 20 MB because it carries native libraries for every ABI; ABI
+splits are not used because they would change the APK and break the match with the GitHub release.
+
 ## Known questions a reviewer may ask
 
 * **Prebuilt native libraries.** `io.github.zxing-cpp:android` and `net.zetetic:sqlcipher-android` (which bundles

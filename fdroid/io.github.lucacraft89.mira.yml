@@ -8,6 +8,7 @@ Categories:
   - Multimedia
   - Security
 License: GPL-3.0-or-later
+AuthorName: LucaCraft89
 WebSite: https://github.com/LucaCraft89/mira
 SourceCode: https://github.com/LucaCraft89/mira
 IssueTracker: https://github.com/LucaCraft89/mira/issues
@@ -21,7 +22,8 @@ Repo: https://github.com/LucaCraft89/mira.git
 Builds:
   - versionName: 0.3.1
     versionCode: 301
-    commit: v0.3.1
+    # fdroiddata requires the full commit hash, not the tag (tag v0.3.1 points at this commit).
+    commit: bc684327a0c880db211a8e8256b87a2e7252eb63
     # The Gradle `app` module is built from the repository root; versionCode is derived from versionName in
     # app/build.gradle.kts (major*10000 + minor*100 + patch), so it matches the value above without extra flags.
     gradle:
