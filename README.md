@@ -51,11 +51,13 @@
 ## Install
 
 <p align="center">
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.lucacraft89.mira%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLucaCraft89%2Fmira%22%2C%22author%22%3A%22LucaCraft89%22%2C%22name%22%3A%22Mira%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Emira-.%2A%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Afalse%2C%5C%22appName%5C%22%3A%5C%22Mira%5C%22%7D%22%7D"><img alt="Get it on Obtainium" height="64" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"></a>
-  <a href="https://lucacraft89.github.io/mira/"><img alt="Mira's own F-Droid repository" height="64" src="https://img.shields.io/badge/F--Droid-own%20repository-1976D2?style=for-the-badge&logo=f-droid&logoColor=white"></a>
-  <a href="https://zapstore.dev/apps/io.github.lucacraft89.mira"><img alt="Get it on Zapstore" height="64" src="https://img.shields.io/badge/Zapstore-Mira-8B5CF6?style=for-the-badge"></a>
-  <a href="../../releases/latest"><img alt="Download the APK from GitHub" height="64" src="https://img.shields.io/badge/GitHub-APK-181717?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="https://zapstore.dev/apps/io.github.lucacraft89.mira"><img alt="Get it on Zap Store" height="70" src="docs/images/badges/zapstore.svg"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.lucacraft89.mira%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLucaCraft89%2Fmira%22%2C%22author%22%3A%22LucaCraft89%22%2C%22name%22%3A%22Mira%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Emira-.%2A%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Afalse%2C%5C%22appName%5C%22%3A%5C%22Mira%5C%22%7D%22%7D"><img alt="Get it on Obtainium" height="70" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"></a>
+  <a href="../../releases/latest"><img alt="Get it on GitHub" height="70" src="https://github.com/machiav3lli/oandbackupx/raw/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png"></a>
+  <a href="https://lucacraft89.github.io/mira/"><img alt="Get it on F-Droid (Mira's own repository)" height="70" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"></a>
 </p>
+
+<p align="center"><sub>The F-Droid badge opens Mira's <b>own</b> F-Droid repository (not f-droid.org); see <a href="#f-droid-repository">how to add it</a>.</sub></p>
 
 | | |
 |---|---|
