@@ -77,7 +77,7 @@ GitHub, Obtainium and this repository without uninstalling.
 Repository fingerprint (SHA-256), not the app's signing certificate:
 
 ```
-(published here when the repository goes live, see docs/FDROID_REPO.md)
+4F:AC:4F:1B:A6:3C:4C:85:72:A1:4A:48:9E:84:AA:80:BF:CD:10:16:8C:7A:3F:82:5A:63:D6:CC:6D:0D:A6:3E
 ```
 
 The app itself is verified by Android against the signing certificate listed below, whatever store delivered it.
