@@ -18,11 +18,13 @@ The recipe is in [`fdroid/io.github.lucacraft89.mira.yml`](../fdroid/io.github.l
 | `dependenciesInfo` blob removed from the APK | done |
 | Fastlane metadata, icon, feature graphic, screenshots, changelog per versionCode | done |
 | Release tags `vX.Y.Z` match `versionName` | done |
-| **Build on F-Droid's server** (JDK 21, Android SDK platform 37.2, AGP 9.5) | **not verified** |
-| **Reproducible build** (`tools/check-reproducible.sh`) | **not verified** |
+| Release build from a clean clone (JDK 21, SDK platform 37.2 auto-downloaded by Gradle, AGP 9.5.3) | done, `BUILD SUCCESSFUL` |
+| Reproducible build (`tools/check-reproducible.sh`) | done: two clones on different paths gave byte-identical APKs |
+| Build matches the published `mira-0.3.1.apk` (ignoring `META-INF`) | done: identical |
+| `fdroid build` on F-Droid's own server image | **not run** (`fdroidserver` would not install in the test container) |
 
-The two unverified rows need a machine with the Android SDK; they were not run when this was prepared. Run both
-before opening the merge request (below).
+Only the last row is open; it needs Docker or a Debian machine with `fdroidserver`. Run the steps below before opening
+the merge request, or let the merge request's CI do it.
 
 ## Known questions a reviewer may ask
 
@@ -69,19 +71,14 @@ before opening the merge request (below).
 > 3), all from Google Maven or Maven Central. See `THIRD_PARTY_NOTICES.md`. zxing-cpp and SQLCipher ship prebuilt
 > `.so` files in their AARs; happy to adjust if you prefer a different approach.
 
-## Keeping the same signing key (reproducible builds, optional but recommended)
+## Signing key (reproducible builds)
 
-By default F-Droid signs its own build with the F-Droid key. A user who installed Mira from GitHub (or Obtainium) can
-then not update to the F-Droid build, and the other way round, without uninstalling (which would delete the on-device
-history). If the build is **reproducible**, F-Droid can instead verify it against the APK on the GitHub release and
-publish *your* signed APK.
-
-1. On a clean machine with JDK 21 and the Android SDK: `tools/check-reproducible.sh v0.3.1` (or the newest tag). It
-   builds twice from separate clones and diffs the contents. If it prints `OK`, continue; if it lists differing files,
-   fix those first (typical causes: embedded timestamps or absolute paths).
-2. Add the two lines described in the comment at the bottom of the recipe (`Binaries:` and `AllowedAPKSigningKeys:`).
-   The SHA-256 there is the release certificate fingerprint, also shown in each CI run summary.
-3. Check with `fdroid build` that F-Droid reports the build as verified.
+The recipe uses `Binaries:` and `AllowedAPKSigningKeys:`: F-Droid builds from source, verifies its APK is identical to
+the one on the GitHub release and then publishes *your* signed APK. Users keep one signing key everywhere and can
+switch between GitHub, Obtainium and F-Droid without uninstalling. This only holds while the build stays
+reproducible: run `tools/check-reproducible.sh <tag>` before tagging a release if you change build settings, and
+never replace a release APK after its tag was built. If the build ever stops matching, F-Droid falls back to
+failing the update rather than shipping a different APK.
 
 ## After it is merged
 

@@ -32,17 +32,13 @@ Builds:
       - apt-get install -y openjdk-21-jdk-headless
       - update-alternatives --auto java
 
-# --- Reproducible build (optional, do this only after tools/check-reproducible.sh passes) ----------------------------
-# With this, F-Droid verifies that its own build matches the APK published on GitHub and then ships *your* signed APK,
-# so the same signing key is used everywhere and users can switch between GitHub, Obtainium and F-Droid without
-# uninstalling. Add these two lines next to the Builds entry above and a `binary:` URL inside it:
-#
-#   Binaries: https://github.com/LucaCraft89/mira/releases/download/v%v/mira-%v.apk
-#   AllowedAPKSigningKeys: 19f06438cf03dc613942b4f40e206337446a31b4858fea19e965620eb364573e
-#
-# (the key above is the SHA-256 of the release certificate, as reported by the IzzyOnDroid scan of v0.2.0).
-# Until then F-Droid builds from source and signs with the F-Droid key; those APKs cannot be updated from a GitHub APK
-# and the other way round.
+# Reproducible build: F-Droid builds from source, checks the result is identical to the APK published on GitHub
+# (ignoring the signature) and then ships YOUR signed APK. One signing key everywhere, so users can move between
+# GitHub, Obtainium and F-Droid without uninstalling. Verified: two clean builds of v0.3.1 on different paths were
+# byte-identical, and matched mira-0.3.1.apk from the GitHub release (tools/check-reproducible.sh).
+# The fingerprint is the SHA-256 of the release certificate (shown in each CI run summary and the IzzyOnDroid scan).
+Binaries: https://github.com/LucaCraft89/mira/releases/download/v%v/mira-%v.apk
+AllowedAPKSigningKeys: 19f06438cf03dc613942b4f40e206337446a31b4858fea19e965620eb364573e
 
 # Tags are checked for new releases, but versionCode is computed in Gradle (no literal number for F-Droid's updater
 # to read), so version bumps are sent as small merge requests until that changes. See "After it is merged" in
