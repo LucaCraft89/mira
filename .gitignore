@@ -11,3 +11,4 @@ build/
 signing/
 mira-release-secrets.txt
 fdroid-repo-secrets.txt
+.env

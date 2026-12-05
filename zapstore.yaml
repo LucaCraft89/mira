@@ -2,3 +2,7 @@
 # from fastlane/metadata/android/ and the release APK from the GitHub releases.
 # Setup and the one-time ownership claim: docs/ZAPSTORE.md. The `zsp` wizard may extend this file; commit what it writes.
 repository: https://github.com/LucaCraft89/mira
+metadata_sources: [fastlane, github]
+# Each Zapstore release shows the matching section of the changelog; pre-release tags (v1.2.3-rc1) are ignored.
+release_notes: ./CHANGELOG.md
+release_filter: '^v[0-9]+\.[0-9]+\.[0-9]+$'

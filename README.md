@@ -50,10 +50,17 @@
 
 ## Install
 
+<p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.lucacraft89.mira%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLucaCraft89%2Fmira%22%2C%22author%22%3A%22LucaCraft89%22%2C%22name%22%3A%22Mira%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Emira-.%2A%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Afalse%2C%5C%22appName%5C%22%3A%5C%22Mira%5C%22%7D%22%7D"><img alt="Get it on Obtainium" height="64" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"></a>
+  <a href="https://lucacraft89.github.io/mira/"><img alt="Mira's own F-Droid repository" height="64" src="https://img.shields.io/badge/F--Droid-own%20repository-1976D2?style=for-the-badge&logo=f-droid&logoColor=white"></a>
+  <a href="https://zapstore.dev/apps/io.github.lucacraft89.mira"><img alt="Get it on Zapstore" height="64" src="https://img.shields.io/badge/Zapstore-Mira-8B5CF6?style=for-the-badge"></a>
+  <a href="../../releases/latest"><img alt="Download the APK from GitHub" height="64" src="https://img.shields.io/badge/GitHub-APK-181717?style=for-the-badge&logo=github&logoColor=white"></a>
+</p>
+
 | | |
 |---|---|
 | **GitHub Releases** | Download the signed APK from [Releases](../../releases/latest) |
-| **Obtainium** | [Add Mira to Obtainium](obtainium://add/https://github.com/LucaCraft89/mira) (updates straight from the releases) |
+| **Obtainium** | [Add Mira to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.lucacraft89.mira%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLucaCraft89%2Fmira%22%2C%22author%22%3A%22LucaCraft89%22%2C%22name%22%3A%22Mira%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Emira-.%2A%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Afalse%2C%5C%22appName%5C%22%3A%5C%22Mira%5C%22%7D%22%7D) (preconfigured: stable releases only; updates straight from the releases) |
 | **F-Droid repository** | Add `https://lucacraft89.github.io/mira/fdroid/repo` to F-Droid, Droid-ify or Neo Store ([how](#f-droid-repository)) |
 | **Zapstore** | [Mira on Zapstore](https://zapstore.dev/apps/io.github.lucacraft89.mira) (signed with the same key; see [docs/ZAPSTORE.md](docs/ZAPSTORE.md)) |
 
