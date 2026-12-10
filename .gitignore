@@ -10,3 +10,5 @@ build/
 .claude/worktrees/
 signing/
 mira-release-secrets.txt
+fdroid-repo-secrets.txt
+.env

@@ -95,7 +95,9 @@ Without those variables the release build is unsigned (useful only for local che
      none shared. Content rating questionnaire, target audience (not for children) and the "ads: none" declaration are
      also required.
   5. The camera permission is declared; the app needs no "sensitive permission" declaration.
-* F-Droid is not a target: some dependencies ship prebuilt native libraries.
+* F-Droid repository (our own, automatic after each release): [FDROID_REPO.md](FDROID_REPO.md). Zapstore: [ZAPSTORE.md](ZAPSTORE.md).
+* F-Droid.org: see [FDROID.md](FDROID.md) (recipe in `fdroid/`). IzzyOnDroid declined Mira over the amount of LLM assistance,
+  so F-Droid's own build server and review are the route to a community store.
 
 ## Regenerating store graphics
 

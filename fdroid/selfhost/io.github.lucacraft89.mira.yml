@@ -1,0 +1,11 @@
+# Metadata for Mira's own F-Droid repository (built by tools/build-fdroid-repo.sh).
+# Title, summary, description, icon, screenshots and changelogs come from fastlane/metadata/android/.
+Categories:
+  - Multimedia
+  - Security
+License: GPL-3.0-or-later
+AuthorName: LucaCraft89
+WebSite: https://github.com/LucaCraft89/mira
+SourceCode: https://github.com/LucaCraft89/mira
+IssueTracker: https://github.com/LucaCraft89/mira/issues
+Changelog: https://github.com/LucaCraft89/mira/blob/HEAD/CHANGELOG.md
