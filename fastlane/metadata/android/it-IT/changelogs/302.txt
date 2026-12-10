@@ -1,0 +1,1 @@
+I link senza http:// o https:// in un codice QR (come example.com o www.example.com/pagina) ora vengono riconosciuti come link e non come semplice testo.

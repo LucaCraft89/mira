@@ -5,7 +5,7 @@ plugins {
 
 // Version: `-PversionName=1.2.3` (the release workflow passes the tag). versionCode is derived so it always grows with
 // the version unless given explicitly with `-PversionCode=`.
-val appVersionName = ((findProperty("versionName") as String?) ?: "0.3.1") + ((findProperty("versionNameSuffix") as String?) ?: "")
+val appVersionName = ((findProperty("versionName") as String?) ?: "0.3.2") + ((findProperty("versionNameSuffix") as String?) ?: "")
 val appVersionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: run {
     val p = appVersionName.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
     p[0] * 10_000 + p[1] * 100 + p[2]

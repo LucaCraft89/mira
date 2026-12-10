@@ -2,6 +2,9 @@
 
 All notable changes to Mira. Release notes on GitHub are taken from the section matching the tag.
 
+## [0.3.2] - 2026-12-10
+- Scanner: links written without `http://` or `https://` (for example `example.com`, `www.example.com/page`, `t.me/name`) are now recognised as links instead of plain text, with the usual link checks. Email addresses, file names and version numbers stay text.
+
 ## [0.3.1] - 2026-12-04
 - History: "Show as QR" showed an empty bottom bar. It now has Save PNG, Share (with the full export options) and Edit style, like text shared into Mira. Save PNG takes the place of Save because the code is already in history.
 
