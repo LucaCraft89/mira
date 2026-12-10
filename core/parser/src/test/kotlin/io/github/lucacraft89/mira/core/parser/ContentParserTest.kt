@@ -525,7 +525,7 @@ class ContentParserTest {
     @Test fun plainText() {
         assertEquals("hello world", parsed<PlainText>("  hello world \n").raw)
         assertTrue(ContentParser.parse("Note: remember the milk") is PlainText)
-        assertTrue(ContentParser.parse("example.com") is PlainText)
+        assertTrue(ContentParser.parse("example.com") is Url)
         assertTrue(ContentParser.parse("Content: stuff") is PlainText)
         assertTrue(ContentParser.parse("") is PlainText)
         assertTrue(ContentParser.parse("   ") is PlainText)
@@ -590,5 +590,29 @@ class ContentParserTest {
         ContentParser.parse("mailto:a@b.c?subject=%FF%FE")
         assertEquals("עברית", parsed<PlainText>("עברית").raw)
         assertEquals("‮evil", parsed<PlainText>("‮evil").raw)
+    }
+
+    // ---- Links without a scheme -------------------------------------------------------------
+
+    @Test fun bareLinksAreUrls() {
+        listOf(
+            "example.com", "www.example.com", "example.com/path?q=1#x", "sub.example.co.uk",
+            "t.me/somebody", "192.168.1.1:8080", "192.168.1.1/admin", "example.com:8443", "bücher.de",
+            "run.sh/install", "  example.org  ",
+        ).forEach { assertEquals(it, it.trim(), parsed<Url>(it).raw) }
+    }
+
+    @Test fun bareNonLinksStayText() {
+        listOf(
+            "hello", "hello world", "file.txt", "notes.md", "run.sh", "archive.zip", "v1.2.3", "3.14", "e.g.",
+            "user@example.com", "example.com is great", "192.168.1.1", "999.1.1.1:80", "foo.invalidtld", "a.b",
+            "example.com\nsecond line",
+        ).forEach { parsed<PlainText>(it) }
+    }
+
+    @Test fun bareLinkAnalysisGetsNoScheme() {
+        val a = LinkSafety.analyze(parsed<Url>("www.example.com/x").url)
+        assertNull(a.scheme)
+        assertEquals("example.com", a.registrableDomain)
     }
 }

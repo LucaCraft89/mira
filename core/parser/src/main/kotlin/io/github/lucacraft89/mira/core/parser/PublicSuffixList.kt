@@ -24,6 +24,9 @@ class PublicSuffixList(
         return if (exception >= 0) exception - 1 else best
     }
 
+    /** True when [label] (lower-case, Unicode form) is itself a listed single-label suffix, i.e. a real TLD. */
+    fun isTld(label: String): Boolean = label in exact
+
     /**
      * eTLD+1 of [host] (lower-case, Unicode form), or null when [host] is itself a public suffix,
      * a single label, or malformed.
