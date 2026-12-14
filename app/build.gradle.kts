@@ -20,7 +20,7 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
-        applicationId = "io.github.lucacraft89.mira"
+        applicationId = "com.lucacraft89.mira"
         minSdk = 30
         targetSdk = 37
         versionCode = appVersionCode

@@ -7,7 +7,8 @@
 #     ./gradlew :app:assembleRelease && tools/ci-release-smoke.sh
 set -euo pipefail
 
-PKG=io.github.lucacraft89.mira
+PKG=com.lucacraft89.mira               # applicationId (what is installed)
+NS=io.github.lucacraft89.mira          # code namespace (activity classes and intent actions)
 OUT="${SMOKE_OUT:-smoke-out}"
 mkdir -p "$OUT"
 
@@ -42,11 +43,11 @@ check() {  # $1 = scenario name
 start() { adb shell am start -W "$@" >/dev/null; }
 
 adb shell am force-stop "$PKG"
-start -n "$PKG/.MainActivity";                                                   check scanner
-start -n "$PKG/.MainActivity" -a "$PKG.action.CREATE";                           check create
-start -n "$PKG/.MainActivity" -a "$PKG.action.HISTORY";                          check history
-start -n "$PKG/.MainActivity" -a android.intent.action.SEND -t text/plain \
+start -n "$PKG/$NS.MainActivity";                                                   check scanner
+start -n "$PKG/$NS.MainActivity" -a "$NS.action.CREATE";                           check create
+start -n "$PKG/$NS.MainActivity" -a "$NS.action.HISTORY";                          check history
+start -n "$PKG/$NS.MainActivity" -a android.intent.action.SEND -t text/plain \
       --es android.intent.extra.TEXT "https://example.com/mira-smoke";           check share_text_qr
-start -n "$PKG/.MainActivity" -a "$PKG.action.SCAN";                             check scanner_again
+start -n "$PKG/$NS.MainActivity" -a "$NS.action.SCAN";                             check scanner_again
 
 exit $fail

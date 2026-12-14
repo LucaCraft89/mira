@@ -36,7 +36,7 @@ alias="${FDROID_KEY_ALIAS:-mira-repo}"
 repo_url="${FDROID_REPO_URL:-https://lucacraft89.github.io/mira/fdroid/repo}"
 command -v fdroid >/dev/null || { echo "fdroidserver not found (apt install fdroidserver)" >&2; exit 1; }
 
-app=io.github.lucacraft89.mira
+app=com.lucacraft89.mira
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/repo" "$work/metadata/$app"
 
