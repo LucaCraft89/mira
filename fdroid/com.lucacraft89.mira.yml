@@ -1,5 +1,5 @@
 # Metadata for F-Droid's build server. This file is NOT used by the app build: it is the recipe to copy into a fork of
-# https://gitlab.com/fdroid/fdroiddata as  metadata/io.github.lucacraft89.mira.yml  (see docs/FDROID.md).
+# https://gitlab.com/fdroid/fdroiddata as  metadata/com.lucacraft89.mira.yml  (see docs/FDROID.md).
 #
 # Title, summary, descriptions, icon, feature graphic, screenshots and changelogs are NOT listed here: F-Droid reads
 # them from fastlane/metadata/android/ in this repository.

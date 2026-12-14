@@ -1,5 +1,5 @@
 # Mira — Project Spec
-Store title: **Mira - QR** · Package: `io.github.lucacraft89.mira` · Repo: `LucaCraft89/mira`
+Store title: **Mira - QR** · Package: `com.lucacraft89.mira` · Repo: `LucaCraft89/mira`
 
 Open-source Android QR/barcode scanner. Lens-like robust scanning and an AR-style overlay, Material 3 Expressive UI, no bloat, no image-search fallback, private history.
 

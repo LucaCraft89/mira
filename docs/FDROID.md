@@ -8,7 +8,7 @@ F-Droid builds the app from source on its own servers, so submitting means sendi
 INTERNET permission, no Play Services or tracking, a Gradle wrapper, `v*` git tags and Fastlane metadata
 (`fastlane/metadata/android/`, which F-Droid reads for the title, descriptions, screenshots and changelogs).
 
-The recipe is in [`fdroid/io.github.lucacraft89.mira.yml`](../fdroid/io.github.lucacraft89.mira.yml).
+The recipe is in [`fdroid/com.lucacraft89.mira.yml`](../fdroid/com.lucacraft89.mira.yml).
 
 ## Status of the checks
 
@@ -61,16 +61,16 @@ splits are not used because they would change the APK and break the match with t
    [fdroidserver](https://f-droid.org/docs/Build_Metadata_Reference/) installed):
    ```bash
    git clone https://gitlab.com/fdroid/fdroiddata.git && cd fdroiddata
-   cp /path/to/mira/fdroid/io.github.lucacraft89.mira.yml metadata/
+   cp /path/to/mira/fdroid/com.lucacraft89.mira.yml metadata/
    fdroid readmeta
-   fdroid rewritemeta io.github.lucacraft89.mira      # normalises formatting
-   fdroid checkupdates --allow-dirty io.github.lucacraft89.mira
-   fdroid lint io.github.lucacraft89.mira
-   fdroid build -v -l io.github.lucacraft89.mira
+   fdroid rewritemeta com.lucacraft89.mira      # normalises formatting
+   fdroid checkupdates --allow-dirty com.lucacraft89.mira
+   fdroid lint com.lucacraft89.mira
+   fdroid build -v -l com.lucacraft89.mira
    ```
    (F-Droid's [Quick Start Guide](https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/) has the current
    steps; follow it if they differ.)
-2. **Fork** `https://gitlab.com/fdroid/fdroiddata`, create a branch `io.github.lucacraft89.mira`, add the metadata
+2. **Fork** `https://gitlab.com/fdroid/fdroiddata`, create a branch `com.lucacraft89.mira`, add the metadata
    file, push and open a merge request. Tick their checklist and use the description below.
 3. Answer reviewer comments; the first review usually takes a while (volunteers).
 
