@@ -2,6 +2,10 @@
 
 All notable changes to Mira. Release notes on GitHub are taken from the section matching the tag.
 
+## [0.3.3-rc1] - 2026-12-14
+- The application ID is now `com.lucacraft89.mira` (it was `io.github.lucacraft89.mira`), so that Mira can be published on Google Play under that name. Android treats this as a different app: an install of an earlier version does not update to this one, and the two can be installed side by side. History is not carried over (it is encrypted on the device and tied to the app). Export it from the old app and import it in the new one if you want to keep it.
+- No other changes.
+
 ## [0.3.2] - 2026-12-10
 - Scanner: links written without `http://` or `https://` (for example `example.com`, `www.example.com/page`, `t.me/name`) are now recognised as links instead of plain text, with the usual link checks. Email addresses, file names and version numbers stay text.
 
